@@ -1,0 +1,30 @@
+﻿ID,Summary,Requirements,Priority,Acceptance criteria,Optimistic h,Most likely h,Pessimistic h,Estimate h,Depends on,Assignee,Week,State
+B-01,"Thin workflow: upload, job, tracking, rules, result","FR-01, FR-03 to FR-08, FR-10, FR-11, SEC-01, SEC-02, SEC-05",Must,24 automated tests pass,,,,,-,A. Kassenov,4,In review
+B-02,PoC-1: CPU runtime benchmark,"NFR-01, NFR-03",Must,Results and protocol in docs/poc,,,,,-,S. Atalykov,4,In review
+B-03,"Publish best.pt for the team, store SHA-256, export to OpenVINO",FR-03,Must,AT-01 passes with placeholder_model = false,2,3,6,3.3,-,S. Atalykov,5,Open
+B-04,mAP of the exported model at 640x640 and 384x640,NFR-02,Must,AT-12 result file and decision on ADR-001,4,6,10,6.3,B-03,S. Atalykov,5,Open
+B-05,Repeat PoC-1 with trained weights by a second member,NFR-01,Must,"AT-11 passes, difference to run 2 explained",1,2,4,2.2,B-03,M. Ryskali,5,Open
+B-06,Labelling guide and event file format,"NFR-04, NFR-05",Must,Two members label one video and agree on at least 90% of events,2,3,5,3.2,-,M. Ryskali,5,Open
+B-07,"First own road videos, split into tuning and test sets","NFR-04, SEC-04",Must,"At least 20 events, split recorded by file hash",4,5,9,5.5,B-06,M. Ryskali,5,Open
+B-08,"Web page: upload, status, table of warnings","FR-07, FR-08, BR-05",Must,AT-10 passes except playback in the browser,5,7,12,7.5,B-01,A. Kassenov,5,Open
+B-09,Midterm core scenario on a real road video,FR-01 to FR-08,Must,Scenario shown twice in a row without a manual fix,2,3,5,3.2,"B-03, B-08",A. Kassenov,5,Open
+B-10,Video that plays in the browser (H.264 or WebM),FR-08,Must,AT-10 passes in Chrome and Edge,2,4,8,4.3,B-08,A. Kassenov,6,Open
+B-11,CI: tests on every pull request,NFR-07,Must,A failing test blocks the merge,2,3,5,3.2,B-01,S. Atalykov,6,Open
+B-12,Event evaluation script with 95% intervals,NFR-04 to NFR-06,Must,Correct result on a hand-made example of 10 events,5,7,11,7.3,B-06,S. Atalykov,6,Open
+B-13,Label at least 50 events in the test videos,"NFR-04, NFR-05",Must,"50 events, 10% checked by a second member",8,12,20,12.7,B-07,M. Ryskali,6-7,Open
+B-14,Image upload,FR-02,Should,AT-09 passes,2,4,6,4.0,B-01,A. Kassenov,6,Open
+B-15,CSV export of warnings,FR-09,Could,AT-19 passes,1,2,4,2.2,B-08,A. Kassenov,6,Open
+B-16,Check 20 classes against Kazakhstani signs,FR-03,Should,Table of differences for all 20 classes,3,4,7,4.3,B-07,M. Ryskali,6,Open
+B-17,Baseline events on own videos,NFR-04 to NFR-06,Must,Baseline row in the results file,2,3,6,3.3,"B-12, B-13",S. Atalykov,7,Open
+B-18,Tune tracker and rules on the tuning set only,NFR-04 to NFR-06,Must,Chosen values and all tried values recorded,4,7,12,7.3,B-17,S. Atalykov,7,Open
+B-19,"Delete results after 24 h, limit video duration","SEC-02, SEC-03",Must,"AT-17 passes, the old video in uploads/ is removed from Git",2,3,6,3.3,B-01,A. Kassenov,7,Open
+B-20,"Security check: upload tests, dependency audit",SEC-01 to SEC-05,Must,No open high severity finding,4,6,10,6.3,B-19,A. Kassenov,7,Open
+B-21,Final evaluation against the baseline,NFR-01 to NFR-06,Must,AT-11 to AT-15 executed three times,3,5,9,5.3,B-18,S. Atalykov,8,Open
+B-22,"Error analysis by size, class, day and night","NFR-04, NFR-05",Should,Every missed or false event has a cause,4,6,10,6.3,B-21,M. Ryskali,8,Open
+B-23,Pilot with 3 to 5 drivers,"FR-07, BR-05",Should,"Notes from every session, list of changes",4,6,10,6.3,B-09,M. Ryskali,8,Open
+B-24,Fix defects from testing and pilot,All,Must,No open Must defect,6,9,16,9.7,"B-20, B-23",A. Kassenov,8,Open
+B-25,Deployment package and clean installation,NFR-08,Must,AT-16 passes,3,5,9,5.3,B-24,A. Kassenov,9,Open
+B-26,User and developer documentation,NFR-08,Must,README has no dead link,3,4,6,4.2,B-25,A. Kassenov,10,Open
+B-27,"Model card, data statement and licences",SEC-04,Must,Every data source has a licence status,2,3,5,3.2,B-21,M. Ryskali,9,Open
+B-28,Reproduce the results from the release tag,NFR-01 to NFR-06,Must,Differences are inside the reported intervals,2,3,5,3.2,B-25,S. Atalykov,10,Open
+B-29,Reserve: INT8 model or retraining at 384x640,"NFR-01, NFR-02",Reserve,Only if the trigger of R-02 fires,4,6,10,6.3,B-04,S. Atalykov,6,Open

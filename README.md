@@ -123,18 +123,35 @@ The notebook downloads the dataset, validates the labels, plots the class distri
    source venv/bin/activate       # macOS / Linux
 ```
 
-4. Install the dependencies and start the server:
+4. Install the dependencies, export the model for the CPU and start the server:
 
 ```bash
-   pip install -r requirements.txt
-   uvicorn app.main:app --reload
+   pip install -r requirements-dev.txt
+   python poc/export_models.py                  # COCO placeholder, knows only the Stop sign
+   python poc/export_models.py models/best.pt   # trained weights, if you have them
+   uvicorn app.main:app
+```
+
+The API uses `models/best_384x640_openvino_model` if it exists. Without trained weights it starts with the placeholder
+and reports `"placeholder_model": true`. Another model can be set with the variable `RSR_MODEL`.
+
+5. Send a video and ask for the result:
+
+```bash
+   python poc/make_demo_video.py demo.mp4
+   curl -F "file=@demo.mp4" http://127.0.0.1:8000/api/v1/videos
+   curl http://127.0.0.1:8000/api/v1/videos/<id>
 ```
 
 Then open [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) to try the endpoints.
 
 ## Testing
 
-The notebook performs the dataset checks: every image has a matching label file, class ids are in range, box coordinates are normalised, and no image appears in more than one of the train, validation and test sets. Automated pytest tests will be added to the `tests` folder and run with `pytest` from the repository root.
+The notebook performs the dataset checks: every image has a matching label file, class ids are in range, box coordinates are normalised, and no image appears in more than one of the train, validation and test sets. 
+
+Automated tests of the application: `python -m pytest`. Tests with the real model are skipped until `python poc/export_models.py` has been run.
+
+The proof of concept is in [poc/](poc/), its protocol and results are in [docs/poc/](docs/poc/). Decisions are in [docs/adr/](docs/adr/), requirements, backlog and risks in [docs/pa2/](docs/pa2/).
 
 ## Workflow
 

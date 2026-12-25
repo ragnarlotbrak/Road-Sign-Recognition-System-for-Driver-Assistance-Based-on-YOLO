@@ -15,3 +15,6 @@ data/*.zip
 .idea/
 # exported models
 models/
+
+# written by the Intel GPU compiler when OpenVINO lists devices
+kernel.errors.txt
