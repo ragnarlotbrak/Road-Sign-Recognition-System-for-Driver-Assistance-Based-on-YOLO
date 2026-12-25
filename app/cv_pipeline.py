@@ -1,35 +1,50 @@
+"""Video file in, warnings and an annotated video out."""
+import time
+from dataclasses import asdict
+
 import cv2
-from ultralytics import YOLO
 
-model = YOLO("yolov8n.pt")
+from app.warning_rules import TrackVotingRules
 
-def process_video_real(input_path: str, output_path: str):
-    cap = cv2.VideoCapture(input_path)
-    
-    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+class InvalidVideo(ValueError):
+    """The file cannot be read as a video."""
+
+
+def _draw(frame, signs):
+    for s in signs:
+        x1, y1, x2, y2 = s.box
+        cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 0, 255), 2)
+        cv2.putText(frame, f"{s.sign} #{s.track_id}", (x1, max(y1 - 6, 12)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
+
+
+def process_video(input_path, tracker, output_path=None, rules=None):
+    """Run the whole chain on one video. Without output_path nothing is drawn or saved (used for NFR-03)."""
+    rules = rules or TrackVotingRules()
+    cap = cv2.VideoCapture(str(input_path))
     fps = cap.get(cv2.CAP_PROP_FPS)
-    
-    fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-    out = cv2.VideoWriter(output_path, fourcc, fps, (width, height))
-    
-    frames_processed = 0
-    
-    while cap.isOpened():
-        ret, frame = cap.read()
-        if not ret:
-            break
-            
-        # give the frame to the model for prediction
-        results = model.predict(source=frame, conf=0.5, verbose=False)
-        
-        annotated_frame = results[0].plot()
-        
-        # save frame to output video
-        out.write(annotated_frame)
-        frames_processed += 1
-        
-    cap.release()
-    out.release()
-    
-    return {"frames_processed": frames_processed, "model_used": "YOLO"}
+    ok, frame = cap.read()
+    if not ok or not fps or fps <= 0:
+        cap.release()
+        raise InvalidVideo("The file is damaged or is not a video.")
+    tracker.reset()
+    out = None
+    if output_path:
+        size = (frame.shape[1], frame.shape[0])
+        out = cv2.VideoWriter(str(output_path), cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
+    warnings, frames, start = [], 0, time.perf_counter()
+    try:
+        while ok:
+            signs = tracker.track(frame)
+            warnings += rules.update(frames / fps, signs)
+            if out is not None:
+                _draw(frame, signs)
+                out.write(frame)
+            frames += 1
+            ok, frame = cap.read()
+    finally:
+        cap.release()
+        if out is not None:
+            out.release()
+    return {"frames": frames, "video_s": round(frames / fps, 2), "processing_s": round(time.perf_counter() - start, 2),
+            "warnings": [asdict(w) for w in warnings]}
