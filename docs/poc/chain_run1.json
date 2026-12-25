@@ -1,0 +1,12 @@
+{
+ "date": "2026-12-25 22:19",
+ "model": "models/yolov8n_384x640_openvino_model",
+ "placeholder_model": true,
+ "chain_fps": 53.0,
+ "sign_detections": 0,
+ "frames": 2999,
+ "video_s": 119.96,
+ "processing_s": 56.63,
+ "warnings": [],
+ "baseline_warnings": []
+}

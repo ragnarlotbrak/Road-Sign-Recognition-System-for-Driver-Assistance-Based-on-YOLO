@@ -4,9 +4,11 @@ Usage: python poc/benchmark.py path/to/dashcam.mp4
 """
 import hashlib
 import json
+import multiprocessing as mp
 import platform
 import statistics
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -71,38 +73,60 @@ def matched(src, ref, thr=0.90):
     return hits, total
 
 
+def worker(cid, folder, pipe):
+    """One configuration in its own process. Runs are started one at a time by main()."""
+    _, path, size, kind = CONFIGS[cid]
+    frames = np.load(Path(folder) / f"{kind}.npy", mmap_mode="r")
+    model = YOLO(path, task="detect")
+
+    def predict(frame):
+        return model.predict(frame, imgsz=size, conf=CONF, iou=IOU, device=device_for(path), verbose=False)[0]
+
+    predict(np.array(frames[0]))  # Ultralytics sets the number of threads here, so it is changed after this call
+    if not path.endswith(".pt"):
+        torch.set_num_threads(1)
+    pipe.send(torch.get_num_threads())
+    while pipe.recv() == "run":
+        for i in range(WARMUP):
+            predict(np.array(frames[i]))
+        lat, res = [], []
+        for i in range(len(frames)):
+            frame = np.array(frames[i])  # in memory before the clock starts
+            t0 = time.perf_counter()
+            r = predict(frame)
+            lat.append((time.perf_counter() - t0) * 1000)
+            res.append((r.boxes.xyxy.cpu().numpy(), r.boxes.cls.cpu().numpy().astype(int)))
+        pipe.send((lat, res))
+
+
 def main(video):
     wide, info = load_frames(video)
-    data = {"wide": wide, "square": [cv2.resize(f, (416, 416)) for f in wide]}
-    models, runs, dets = {}, {k: [] for k in CONFIGS}, {}
-
-    def predict(cid, frame):
-        _, path, size, _ = CONFIGS[cid]
-        return models[cid].predict(frame, imgsz=size, conf=CONF, iou=IOU, device=device_for(path), verbose=False)[0]
-
-    for cid, (_, path, _, kind) in CONFIGS.items():
-        models[cid] = YOLO(path, task="detect")
-        for frame in data[kind][:WARMUP]:
-            predict(cid, frame)
-    for run in range(RUNS):
-        for cid, (label, _, _, kind) in CONFIGS.items():
-            for frame in data[kind][:5]:  # wake the threads of this runtime after the previous one
-                predict(cid, frame)
-            lat, res = [], []
-            for frame in data[kind]:
-                t0 = time.perf_counter()
-                r = predict(cid, frame)
-                lat.append((time.perf_counter() - t0) * 1000)
-                res.append((r.boxes.xyxy.cpu().numpy(), r.boxes.cls.cpu().numpy().astype(int)))
-            dets[cid] = res
-            runs[cid].append(dict(mean_ms=statistics.mean(lat), sd_ms=statistics.stdev(lat),
-                                  p95_ms=float(np.percentile(lat, 95)), fps=1000 / statistics.mean(lat)))
-            print(run + 1, cid, label, {k: round(v, 1) for k, v in runs[cid][-1].items()}, flush=True)
+    runs, dets, threads = {k: [] for k in CONFIGS}, {}, {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        np.save(Path(folder) / "wide.npy", np.stack(wide))
+        np.save(Path(folder) / "square.npy", np.stack([cv2.resize(f, (416, 416)) for f in wide]))
+        pipes, procs = {}, []
+        for cid in CONFIGS:
+            pipes[cid], child = mp.Pipe()
+            procs.append(mp.Process(target=worker, args=(cid, folder, child), daemon=True))
+            procs[-1].start()
+        for cid in CONFIGS:
+            threads[cid] = pipes[cid].recv()
+        for run in range(RUNS):
+            for cid, (label, _, _, _) in CONFIGS.items():
+                pipes[cid].send("run")
+                lat, dets[cid] = pipes[cid].recv()
+                runs[cid].append(dict(mean_ms=statistics.mean(lat), sd_ms=statistics.stdev(lat),
+                                      p95_ms=float(np.percentile(lat, 95)), fps=1000 / statistics.mean(lat)))
+                print(run + 1, cid, label, {k: round(v, 1) for k, v in runs[cid][-1].items()}, flush=True)
+        for cid, proc in zip(CONFIGS, procs):
+            pipes[cid].send("stop")
+            proc.join()
 
     speed = {}
     for cid, (label, _, _, _) in CONFIGS.items():
         mean = statistics.mean(r["mean_ms"] for r in runs[cid])
-        speed[cid] = dict(label=label, runs=runs[cid], mean_ms=mean, fps=1000 / mean,
+        speed[cid] = dict(label=label, torch_threads=threads[cid], runs=runs[cid], mean_ms=mean, fps=1000 / mean,
                           worst_run_ms=max(r["mean_ms"] for r in runs[cid]),
                           passes_speed=all(r["mean_ms"] <= 33.3 for r in runs[cid]))
     agreement = {}
@@ -111,7 +135,7 @@ def main(video):
         h2, n2 = matched(dets[new], dets[ref])
         agreement[f"{ref}-{new}"] = dict(reference_found=h1, reference_total=n1, new_confirmed=h2, new_total=n2,
                                          share_reference=h1 / n1 if n1 else None, share_new=h2 / n2 if n2 else None)
-    result = dict(date=time.strftime("%Y-%m-%d %H:%M"), cpu=platform.processor(), threads=torch.get_num_threads(),
+    result = dict(date=time.strftime("%Y-%m-%d %H:%M"), cpu=platform.processor(),
                   versions=dict(python=platform.python_version(), torch=torch.__version__,
                                 ultralytics=ultralytics.__version__, openvino=openvino.__version__),
                   video=info, speed=speed, agreement=agreement)
