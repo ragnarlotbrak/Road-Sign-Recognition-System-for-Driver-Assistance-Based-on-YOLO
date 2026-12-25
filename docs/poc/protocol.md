@@ -40,6 +40,10 @@ them equally. Nothing else is started during the measurement.
   The architecture is the same, only the class head differs (80 classes, not 20). Speed is transferable, accuracy is not.
 - Therefore this PoC cannot show mAP. The mAP check (NFR-02) stays open until best.pt is available.
 
+## Deviations found in run 1
+- 199 frames were read and not 200: one of the last frames of the file cannot be decoded.
+- The file is 1280x720 at 25 FPS and not 1080p. The input of the model is the same, 384x640 or 640x640.
+
 ## Amendment 1 (after run 1, before run 2)
 Run 1 (results_run1.json) showed no gain from OpenVINO at 640x640: 47.5 ms against 46.2 ms for PyTorch. A separate check
 of the bare OpenVINO model gave about 23 ms, so the time was lost outside the model. In short diagnostic runs, each in
