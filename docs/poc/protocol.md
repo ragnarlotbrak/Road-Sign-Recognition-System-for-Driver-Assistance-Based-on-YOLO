@@ -39,3 +39,16 @@ them equally. Nothing else is started during the measurement.
 - The trained road sign weights (best.pt) are not in the repository, so the standard COCO weights yolov8n.pt are used.
   The architecture is the same, only the class head differs (80 classes, not 20). Speed is transferable, accuracy is not.
 - Therefore this PoC cannot show mAP. The mAP check (NFR-02) stays open until best.pt is available.
+
+## Amendment 1 (after run 1, before run 2)
+Run 1 (results_run1.json) showed no gain from OpenVINO at 640x640: 47.5 ms against 46.2 ms for PyTorch. A separate check
+of the bare OpenVINO model gave about 23 ms, so the time was lost outside the model. In short diagnostic runs, each in
+its own process, the same OpenVINO configuration took 36.8 ms with 6 PyTorch threads and 28.0 ms with 1. Ultralytics uses
+PyTorch for pre and post processing, and its thread pool competes with OpenVINO for the same 6 cores.
+
+Changes for run 2 (results.json):
+- every configuration runs in its own process, so runtimes do not share thread pools;
+- PyTorch gets 1 thread in the ONNX Runtime and OpenVINO configurations; PyTorch configurations keep the Ultralytics default.
+
+Question, criteria, frames, number of runs and all other settings stay the same. Run 1 is kept as evidence. Because the
+amendment was made after seeing data, the speed claim is based on run 2 only and must be repeated in week 5 by another member.
