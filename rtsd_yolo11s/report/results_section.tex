@@ -1,0 +1,135 @@
+% Results chapter. Add to the preamble of the main file:
+%   \usepackage{graphicx}
+%   \usepackage{booktabs}
+%   \graphicspath{{figures/}}
+
+\section{Experimental results}
+
+\subsection{Experimental setup}
+
+The three models were trained on 20 classes of the Russian Traffic Sign Dataset (RTSD) with identical data and settings. Table~\ref{tab:split} shows the split.
+
+\begin{table}[htbp]
+\centering
+\caption{Split of the dataset}
+\label{tab:split}
+\begin{tabular}{lrrr}
+\toprule
+Split & Frames & Annotated signs & Drive segments \\
+\midrule
+Train & 8,173 & 11,513 & 1,713 \\
+Validation & 1,782 & 2,553 & 363 \\
+Test & 1,799 & 2,569 & 366 \\
+\midrule
+Total & 11,754 & 16,635 & 2,442 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The split was made by drive segment, not by random frame. RTSD is video, so neighbouring frames show the same sign; no segment appears in more than one split.
+
+Training used 960~px input, batch size 12, SGD with an initial learning rate of 0.01 and a cosine schedule, up to 50 epochs, early stopping after 15 epochs and seed 0. Horizontal flipping was disabled because a mirrored sign can have a different meaning. The confidence threshold of each model was selected on the validation set, and the test set was used only for the final figures.
+
+Three measures are reported besides mAP. Recognition accuracy is the share of all annotated test signs that were found and assigned the correct type. Type accuracy is the share of found signs that were assigned the correct type. Precision is the share of all detections that match an annotated sign of the same type.
+
+\subsection{Comparison of the models}
+
+YOLO11s reached the highest mAP and recognition accuracy, while YOLOv8s had the highest precision (Table~\ref{tab:models}). Figure~\ref{fig:curves} shows the validation score during training.
+
+\begin{table}[htbp]
+\centering
+\caption{Results of the three models on the test set}
+\label{tab:models}
+\begin{tabular}{lrrr}
+\toprule
+Measure & YOLO11s & YOLOv8s & YOLOv10s \\
+\midrule
+mAP@0.5 & \textbf{0.949} & 0.937 & 0.942 \\
+mAP@0.5:0.95 & \textbf{0.697} & 0.686 & 0.694 \\
+Recognition accuracy, \% & \textbf{91.2} & 88.6 & 87.7 \\
+95\% interval, \% & 88.7--93.3 & 85.8--90.9 & 85.0--90.4 \\
+Type accuracy, \% & 99.2 & \textbf{99.4} & 99.0 \\
+Precision, \% & 89.8 & \textbf{91.1} & 90.4 \\
+Confidence threshold & 0.35 & 0.40 & 0.40 \\
+Speed on Tesla T4, FPS & 49.6 & 43.7 & 49.6 \\
+Parameters, million & 9.4 & 11.1 & 8.1 \\
+Epochs trained (best) & 49 (38) & 50 (45) & 49 (34) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{training_curves.png}
+\caption{Validation mAP@0.5 during training. Dots mark the epoch whose weights were kept}
+\label{fig:curves}
+\end{figure}
+
+The differences are small and the 95\% intervals overlap, so the results do not prove that YOLO11s is better in general. It was selected because it was also the best model on the validation set.
+
+Type confusion is rare: about 99\% of the signs that were found received the correct type (Figure~\ref{fig:confusion}). Annotated signs are lost mainly because they are not detected, not because they are named wrongly.
+
+YOLO11s stopped at epoch 49 because the GPU session ended. Its validation score had not improved since epoch 38. YOLOv10s was stopped by the early stopping rule.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{confusion_matrix.png}
+\caption{Normalised confusion matrix of YOLO11s on the test set}
+\label{fig:confusion}
+\end{figure}
+
+\subsection{Results by sign class}
+
+Sixteen of the 20 classes reach an AP@0.5 of 0.90 or higher (Figure~\ref{fig:ap}). The weakest classes are pedestrian crossing, STOP, no entry and speed limit.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{ap_by_class.png}
+\caption{AP@0.5 of YOLO11s by sign class on the test set}
+\label{fig:ap}
+\end{figure}
+
+Recognition accuracy at the working threshold is lowest for end of limit (79.6\% of 49 signs), no entry (82.6\% of 121), pedestrian crossing (83.2\% of 274) and STOP (84.8\% of 66). STOP and end of limit are also rare in training, with 306 and 227 signs.
+
+Part of the measured false alarms may come from missing annotations. The detector made 184 confident detections (0.5 or higher) in 158 test frames where RTSD has no label. These detections have not been checked by hand yet, so precision may be underestimated.
+
+\subsection{Reading the speed limit value}
+
+RTSD stores all speed limits as one class, so a second network (a YOLO11n classifier) reads the value from 20 to 120~km/h. It was trained on a separate public dataset with labelled numbers and on drawn signs. Drawn signs were used only for training.
+
+The network read the correct number on 96.6\% of 618 test photos, but only on 71.2\% of signs that were 40~px or smaller (Table~\ref{tab:speed}). The weakest value is 90~km/h, with 27 of 36 signs read correctly. Figure~\ref{fig:speed} shows predictions on RTSD signs, which have no labelled values.
+
+\begin{table}[htbp]
+\centering
+\caption{Accuracy of reading the speed limit value by sign size}
+\label{tab:speed}
+\begin{tabular}{lrr}
+\toprule
+Size of the cropped sign & Signs & Correct, \% \\
+\midrule
+Up to 40 px & 52 & 71.2 \\
+41--80 px & 75 & 100 \\
+81--150 px & 84 & 98.8 \\
+Over 150 px & 407 & 98.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{speed_reading_examples.png}
+\caption{Speed values predicted on RTSD test signs. The confidence is given in brackets; some predictions are wrong}
+\label{fig:speed}
+\end{figure}
+
+Most photos in this test are close-ups, so 96.6\% does not describe distant signs on the road. In video, the system combines the readings from all frames of the same sign and shows no number when it is not confident.
+
+\subsection{Limitations}
+
+\begin{itemize}
+\item Roads of Kazakhstan are not tested yet. All figures describe Russian roads. A labelled set of local frames is needed before any claim about Kazakhstan.
+\item Each model was trained once, so the effect of a different random seed is unknown. All splits also share the same 12 recording days, so a road passed twice could still appear in both training and test data.
+\item Number reading is not measured on RTSD, because its annotations contain no speed values.
+\item Real road video is not tested yet. The demonstration clip was assembled from sparse RTSD frames, which is unsuitable for judging tracking.
+\item Speed was measured on a Tesla T4. It has to be measured again on the laptop used in the car.
+\end{itemize}
