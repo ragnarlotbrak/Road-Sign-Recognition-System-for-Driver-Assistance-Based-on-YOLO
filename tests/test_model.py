@@ -1,64 +1,88 @@
-"""Checks with the real model. They are skipped when the exported model is not present."""
+"""Checks with the real models. The weights are in the repository, so only the OpenVINO checks can be skipped."""
+import subprocess
+import sys
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
+import yaml
 
-from app.signs import SIGNS, to_sign
+from app.cv_pipeline import process_video
+from app.detector import INPUT_SHAPE, MODEL_CANDIDATES, YoloSignTracker, input_shape
+from app.signs import NAMES, to_sign
 
-OV = "models/yolov8n_384x640_openvino_model"
-needs_model = pytest.mark.skipif(not Path(OV).exists(), reason="run python poc/export_models.py first")
+OPENVINO, WEIGHTS = MODEL_CANDIDATES
+needs_openvino = pytest.mark.skipif(not Path(OPENVINO).exists(), reason="run python -m app.export_model first")
+MODELS = [WEIGHTS, pytest.param(OPENVINO, marks=needs_openvino)]
+
+
+@pytest.fixture(scope="module", params=MODELS)
+def real_tracker(request):
+    return YoloSignTracker(request.param)
+
+
+def demo_video(folder, sign):
+    path = folder / "demo.mp4"
+    subprocess.run([sys.executable, "poc/make_demo_video.py", str(path), sign, "10"], check=True)
+    return path
 
 
 def test_class_mapping():
-    assert len(SIGNS) == 20
-    assert to_sign("Speed Limit 60") == "Speed Limit 60"
+    trained = yaml.safe_load(Path("rtsd_yolo11s/results/data.yaml").read_text())["names"].values()
+    assert list(NAMES) == list(trained) and len(set(NAMES.values())) == 20
+    assert to_sign("speed_limit") == "Speed Limit"
     assert to_sign("stop sign") == "Stop"
     assert to_sign("person") is None
 
 
-@needs_model
+def test_real_model_has_all_project_classes(real_tracker):
+    """Regression: with other class names the application started without an error and found nothing."""
+    assert len(real_tracker._classes) == 20
+    assert not real_tracker.is_placeholder
+
+
+def test_empty_frame_gives_no_signs(real_tracker):
+    assert real_tracker.track(np.zeros((720, 1280, 3), np.uint8)) == []
+
+
+@pytest.mark.parametrize("drawn, expected", [("STOP", "Stop"), ("40", "Speed Limit 40")])
+def test_demo_video_gives_one_warning(real_tracker, tmp_path, drawn, expected):
+    """AT-01 with the real model on a drawn sign."""
+    warnings = process_video(demo_video(tmp_path, drawn), real_tracker)["warnings"]
+    assert [w["sign"] for w in warnings] == [expected]
+    assert 2.0 <= warnings[0]["time_s"] <= 6.0
+
+
+def test_coco_weights_are_a_placeholder():
+    assert YoloSignTracker("yolov8n.pt").is_placeholder
+
+
+def test_model_without_our_classes_is_refused(monkeypatch):
+    monkeypatch.setattr("app.detector.to_sign", lambda name: None)
+    with pytest.raises(ValueError, match="no class"):
+        YoloSignTracker(WEIGHTS)
+
+
+@needs_openvino
 def test_openvino_agrees_with_pytorch():
-    import cv2
     from ultralytics import YOLO
     from ultralytics.utils import ASSETS
+    assert input_shape(OPENVINO) == INPUT_SHAPE
     frame = cv2.resize(cv2.imread(str(ASSETS / "bus.jpg")), (1280, 720))
-    a = YOLO("yolov8n.pt").predict(frame, imgsz=[384, 640], device="cpu", verbose=False)[0].boxes
-    b = YOLO(OV, task="detect").predict(frame, imgsz=[384, 640], device="intel:cpu", verbose=False)[0].boxes
+    cv2.circle(frame, (1000, 200), 40, (40, 40, 200), -1)
+    cv2.rectangle(frame, (972, 192), (1028, 208), (255, 255, 255), -1)  # a drawn "no entry" sign
+    a = YOLO(WEIGHTS).predict(frame, imgsz=INPUT_SHAPE, device="cpu", verbose=False)[0].boxes
+    b = YOLO(OPENVINO, task="detect").predict(frame, imgsz=INPUT_SHAPE, device="intel:cpu", verbose=False)[0].boxes
     assert len(a) == len(b) > 0
     assert a.cls.tolist() == b.cls.tolist()
     np.testing.assert_allclose(a.xyxy.numpy(), b.xyxy.numpy(), atol=2)
 
 
-@needs_model
-def test_tracker_runs_on_real_model():
-    from app.detector import YoloSignTracker
-    tracker = YoloSignTracker(OV)
-    assert tracker.is_placeholder
-    assert tracker.track(np.zeros((720, 1280, 3), np.uint8)) == []
-
-
-@needs_model
+@needs_openvino
 def test_pytorch_threads_do_not_compete_with_openvino():
     """Regression: Ultralytics resets the thread count on its first call, which cost about 40% of the speed."""
     import torch
-
-    from app.detector import YoloSignTracker
-    tracker = YoloSignTracker(OV)
+    tracker = YoloSignTracker(OPENVINO)
     tracker.track(np.zeros((720, 1280, 3), np.uint8))
     assert torch.get_num_threads() == 1
-
-
-@needs_model
-def test_demo_video_gives_one_stop_warning(tmp_path):
-    """AT-01 with the real model on the synthetic smoke-test video."""
-    import subprocess
-    import sys
-
-    from app.cv_pipeline import process_video
-    from app.detector import YoloSignTracker
-    demo = tmp_path / "demo.mp4"
-    subprocess.run([sys.executable, "poc/make_demo_video.py", str(demo)], check=True)
-    warnings = process_video(demo, YoloSignTracker(OV))["warnings"]
-    assert [w["sign"] for w in warnings] == ["Stop"]
-    assert 2.0 <= warnings[0]["time_s"] <= 6.0

@@ -25,6 +25,9 @@ class BothRules:
         self.baseline_warnings += self.baseline.update(time_s, signs)
         return self.project.update(time_s, signs)
 
+    def finish(self, time_s):
+        return self.project.finish(time_s)
+
 
 if __name__ == "__main__":
     tracker, rules = YoloSignTracker(), BothRules()

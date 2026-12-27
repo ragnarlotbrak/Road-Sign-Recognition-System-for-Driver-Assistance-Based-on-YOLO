@@ -12,3 +12,24 @@
 - proposed requirements, estimates, risks, probabilities, prices and owners.
 
 **What the team has to check:** see section 9 of the PA2 report.
+
+## 28 December 2026, integration of the trained model
+**Tool:** Claude Code, model Claude Opus 5.6.
+
+**Prompts (original, Russian):** "нам надо доделать проект сперва уточни что мы можем сделать что бы он был полнее", the file HANDOFF.md with the text "новую модель возьми и так же должен быть новый датасет если оно вообще нужно", "проверь снова гитхаб если нужен датасет".
+
+**What the tool did**
+- merged feature/rtsd-yolo11s into the branch feature/integrate-yolo11s;
+- wrote app/speed_reader.py and app/export_model.py, changed app/signs.py, app/domain.py, app/detector.py, app/warning_rules.py and app/cv_pipeline.py;
+- wrote and changed tests;
+- wrote src/data/download_rtsd_test.py and poc/check_yolo11s.py and measured speed and accuracy (docs/poc/yolo11s_*.json);
+- found that clear signs on a real video gave no warning, because the tracker lost small fast signs, and changed the matching (ADR-004). It also changed the warning rules BR-01 and added BR-07;
+- changed README.md, docs/pa2/requirements.md, docs/adr/ADR-001.md, wrote ADR-004.
+
+**Choices of the tool that the team has to confirm**
+- signs smaller than 20 px are not read (HANDOFF.md says 14 px), because the reader was wrong in 4 of 7 answers between 14 and 20 px;
+- a speed limit without a number is reported only when the sign is out of sight for 1.0 s;
+- boxes are made two times larger for matching in the tracker. This and the new rules were chosen on one dashcam video, so the video cannot be used as test data any more;
+- the default frame size is 544x960, although it does not reach NFR-01.
+
+**What the team has to check:** the author must be able to explain the added code. NFR-01 and NFR-02 are decisions of the team.
