@@ -1,102 +1,51 @@
-"""Image and video processing: find road signs and return alerts."""
-from pathlib import Path
+"""Video file in, warnings and an annotated video out."""
+import time
+from dataclasses import asdict
 
 import cv2
-from ultralytics import YOLO
 
-ROOT = Path(__file__).resolve().parent.parent
-TRAINED = ROOT / "models" / "best.pt"
-# Until the trained model is ready, a stand-in model lets the API run.
-# It does not know our road signs.
-MODEL_PATH = TRAINED if TRAINED.exists() else ROOT / "yolov8n.pt"
-CONFIDENCE = 0.4
-IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
-
-# class name from data.yaml -> alert shown to the driver
-ALERTS = {
-    "pedestrian_crossing": "Pedestrian crossing",
-    "main_road": "You are on the main road",
-    "give_way": "Give way",
-    "speed_limit": "Speed limit sign ahead",
-    "no_stopping": "No stopping",
-    "no_overtaking": "No overtaking",
-    "no_entry": "No entry",
-    "children": "Caution: children",
-    "speed_bump_warning": "Speed bump ahead",
-    "speed_bump": "Speed bump",
-    "pedestrian_warning": "Pedestrian crossing ahead",
-    "road_works": "Road works ahead",
-    "go_straight": "Go straight only",
-    "keep_right": "Keep right",
-    "keep_either_side": "Pass on either side",
-    "one_way": "One-way road",
-    "bus_stop": "Bus stop",
-    "parking": "Parking",
-    "gas_station": "Gas station",
-    "side_road_right": "Side road on the right",
-}
-
-model = YOLO(MODEL_PATH)
+from app.warning_rules import TrackVotingRules
 
 
-def detect_frame(frame):
-    """One frame in, (frame with boxes, list of signs) out."""
-    result = model.predict(source=frame, conf=CONFIDENCE, verbose=False)[0]
-    signs = []
-    for box in result.boxes:
-        name = result.names[int(box.cls)]
-        signs.append({
-            "sign": name,
-            "alert": ALERTS.get(name, name),
-            "confidence": round(float(box.conf), 2),
-            "box": [round(v) for v in box.xyxy[0].tolist()],  # x1, y1, x2, y2
-        })
-    return result.plot(), signs
+class InvalidVideo(ValueError):
+    """The file cannot be read as a video."""
 
 
-def process_image(input_path: str, output_path: str):
-    frame = cv2.imread(input_path)
-    if frame is None:
-        raise ValueError("Cannot read the image")
-    annotated, signs = detect_frame(frame)
-    cv2.imwrite(output_path, annotated)
-    return {"frames_processed": 1, "model_used": MODEL_PATH.name, "signs": signs}
+def _draw(frame, signs):
+    for s in signs:
+        x1, y1, x2, y2 = s.box
+        cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 0, 255), 2)
+        cv2.putText(frame, f"{s.label} #{s.track_id}", (x1, max(y1 - 6, 12)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
 
 
-def process_video(input_path: str, output_path: str):
-    cap = cv2.VideoCapture(input_path)
+def process_video(input_path, tracker, output_path=None, rules=None):
+    """Run the whole chain on one video. Without output_path nothing is drawn or saved (used for NFR-03)."""
+    rules = rules or TrackVotingRules()
+    cap = cv2.VideoCapture(str(input_path))
+    fps = cap.get(cv2.CAP_PROP_FPS)
     ok, frame = cap.read()
-    if not ok:
+    if not ok or not fps or fps <= 0:
         cap.release()
-        raise ValueError("Cannot read the video")
-
-    fps = cap.get(cv2.CAP_PROP_FPS) or 30
-    size = (frame.shape[1], frame.shape[0])
-    out = cv2.VideoWriter(output_path, cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
-
-    frames = 0
-    found = {}  # one entry per sign type for the whole video
-    while ok:
-        annotated, signs = detect_frame(frame)
-        out.write(annotated)
-        for s in signs:
-            entry = found.setdefault(s["sign"], {
-                "sign": s["sign"],
-                "alert": s["alert"],
-                "confidence": s["confidence"],
-                "first_seen_sec": round(frames / fps, 1),
-            })
-            entry["confidence"] = max(entry["confidence"], s["confidence"])
-        frames += 1
-        ok, frame = cap.read()
-
-    cap.release()
-    out.release()
-    return {"frames_processed": frames, "model_used": MODEL_PATH.name, "signs": list(found.values())}
-
-
-def process_video_real(input_path: str, output_path: str):
-    """Entry point used by main.py. Accepts both images and videos."""
-    if Path(input_path).suffix.lower() in IMAGE_TYPES:
-        return process_image(input_path, output_path)
-    return process_video(input_path, output_path)
+        raise InvalidVideo("The file is damaged or is not a video.")
+    tracker.reset()
+    out = None
+    if output_path:
+        size = (frame.shape[1], frame.shape[0])
+        out = cv2.VideoWriter(str(output_path), cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
+    warnings, frames, start = [], 0, time.perf_counter()
+    try:
+        while ok:
+            signs = tracker.track(frame)
+            warnings += rules.update(frames / fps, signs)
+            if out is not None:
+                _draw(frame, signs)
+                out.write(frame)
+            frames += 1
+            ok, frame = cap.read()
+        warnings += rules.finish(frames / fps)
+    finally:
+        cap.release()
+        if out is not None:
+            out.release()
+    return {"frames": frames, "video_s": round(frames / fps, 2), "processing_s": round(time.perf_counter() - start, 2),
+            "warnings": [asdict(w) for w in warnings]}

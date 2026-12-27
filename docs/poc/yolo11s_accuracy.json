@@ -1,0 +1,32 @@
+{
+ "A": {
+  "date": "2026-12-28 02:05",
+  "frames": 1799,
+  "label": "PyTorch 544x960",
+  "mAP50": 0.9432,
+  "mAP50_95": 0.6905,
+  "precision": 0.8984,
+  "recognised": 0.9116,
+  "signs": 2569
+ },
+ "B": {
+  "date": "2026-12-28 02:01",
+  "frames": 1799,
+  "label": "OpenVINO 544x960",
+  "mAP50": 0.9432,
+  "mAP50_95": 0.6905,
+  "precision": 0.8984,
+  "recognised": 0.9116,
+  "signs": 2569
+ },
+ "C": {
+  "date": "2026-12-28 01:59",
+  "frames": 1799,
+  "label": "OpenVINO 384x640",
+  "mAP50": 0.8962,
+  "mAP50_95": 0.6396,
+  "precision": 0.8934,
+  "recognised": 0.8451,
+  "signs": 2569
+ }
+}

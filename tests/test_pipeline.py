@@ -1,28 +1,23 @@
 import cv2
-import numpy as np
 import pytest
 
-from app.cv_pipeline import process_video_real
+from app.cv_pipeline import InvalidVideo, process_video
 
 
-def test_image(tmp_path):
-    cv2.imwrite(str(tmp_path / "in.jpg"), np.zeros((360, 640, 3), np.uint8))
-    stats = process_video_real(str(tmp_path / "in.jpg"), str(tmp_path / "out.jpg"))
-    assert stats["signs"] == []
-    assert (tmp_path / "out.jpg").exists()
+def test_video_to_warning(video, tracker, tmp_path):
+    out = tmp_path / "out.mp4"
+    r = process_video(video, tracker, out)
+    assert r["frames"] == 20
+    assert [(w["sign"], w["first_seen_s"], w["time_s"]) for w in r["warnings"]] == [("Stop", 0.5, 0.7)]
+    assert int(cv2.VideoCapture(str(out)).get(cv2.CAP_PROP_FRAME_COUNT)) == 20
 
 
-def test_video(tmp_path):
-    video = cv2.VideoWriter(str(tmp_path / "in.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 10, (640, 360))
-    for _ in range(5):
-        video.write(np.zeros((360, 640, 3), np.uint8))
-    video.release()
-    stats = process_video_real(str(tmp_path / "in.mp4"), str(tmp_path / "out.mp4"))
-    assert stats["frames_processed"] == 5
+def test_second_video_starts_clean(video, tracker):
+    assert process_video(video, tracker)["warnings"] == process_video(video, tracker)["warnings"]
 
 
-@pytest.mark.parametrize("name", ["broken.jpg", "broken.mp4"])
-def test_broken_file(tmp_path, name):
-    (tmp_path / name).write_bytes(b"not a picture")
-    with pytest.raises(ValueError):
-        process_video_real(str(tmp_path / name), str(tmp_path / ("out_" + name)))
+def test_damaged_file(tmp_path, tracker):
+    bad = tmp_path / "bad.mp4"
+    bad.write_bytes(b"not a video" * 100)
+    with pytest.raises(InvalidVideo):
+        process_video(bad, tracker)
