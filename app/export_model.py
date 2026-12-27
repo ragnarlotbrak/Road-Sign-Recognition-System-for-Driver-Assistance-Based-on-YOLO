@@ -1,4 +1,6 @@
-"""Export the detector to OpenVINO, which is faster on the CPU. The API uses the 544x960 export if it exists.
+"""Export the detector to OpenVINO. It is the input of poc/quantize_model.py and is used for comparisons.
+
+The API does not need it, because the faster INT8 model is in the repository.
 
 Usage: python -m app.export_model [height width]
 """
@@ -8,9 +10,7 @@ from pathlib import Path
 
 from ultralytics import YOLO
 
-from app.detector import INPUT_SHAPE
-
-WEIGHTS = "rtsd_yolo11s/models/best.pt"
+from app.detector import INPUT_SHAPE, WEIGHTS
 
 
 def export(shape):
