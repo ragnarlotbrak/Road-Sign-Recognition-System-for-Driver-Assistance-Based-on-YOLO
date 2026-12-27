@@ -51,15 +51,15 @@ Results of the detectors on the RTSD test set (1,799 frames, 2,569 signs, 960 px
 
 The 95% intervals of the models overlap, so the table does not prove that YOLO11s is better. The speed reader is correct on 96.6% of 618 test photos and on 71.2% of the signs up to 40 px. Details are in [rtsd_yolo11s/](rtsd_yolo11s/README.md).
 
-Measured in the application on the CPU (i5-11400H), same test frames:
+Measured in the application on a laptop with an i5-11400H, same test frames:
 
-| Frame size and runtime | FPS of the detector | mAP@0.5 | Found and named correctly |
-|---|---|---|---|
-| OpenVINO 544x960, default | 13.2 | 0.943 | 91.2% |
-| PyTorch 544x960 | 7.0 | 0.943 | 91.2% |
-| OpenVINO 384x640 | 29.6 | 0.896 | 84.5% |
+| Option | FPS of the detector | FPS of the whole chain | mAP@0.5 | Found and named correctly |
+|---|---|---|---|---|
+| INT8 model on the CPU, default | 34.7 | 33.8 | 0.941 | 91.6% |
+| NVIDIA RTX 3050 with CUDA, optional | 67.3 | 59.3 | 0.943 | 91.2% |
+| The same model without INT8 on the CPU | 14.1 | 13.8 | 0.943 | 91.2% |
 
-**The target of 30 FPS (NFR-01) is not reached** with the default setting: the whole chain runs at 13.8 FPS, so a video takes about twice its length. The options are in [ADR-004](docs/adr/ADR-004.md).
+The target of 30 FPS (NFR-01, NFR-03) is reached on the CPU. With the video with drawn signs saved, as on the web page, it was 32.0 FPS in one run. Details are in [ADR-005](docs/adr/ADR-005.md).
 
 Known limits:
 
@@ -67,7 +67,7 @@ Known limits:
 - Training and test frames come from different recordings, but from the same 12 days, so other roads and weather can give lower results.
 - Night, rain and fog have not been tested separately.
 
-Next steps: decide how to reach the speed target (NFR-01), label our own test videos (AT-14, AT-15), test the installation on a clean computer (AT-16).
+Next steps: set an accuracy limit for RTSD (NFR-02), label our own test videos (AT-14, AT-15), test the installation on a clean computer (AT-16).
 
 ## Dataset
 
@@ -90,7 +90,7 @@ Two other datasets are described in this repository. Do not measure the current 
 
 ## Selected Technologies
 
-Training and evaluation use Python 3, Ultralytics (YOLO11s, YOLOv8s, YOLOv10s, YOLO11n-cls for the numbers) and PyTorch on a T4 GPU. The application uses ByteTrack to follow signs, OpenVINO to run the detector on the CPU, OpenCV for reading video, and FastAPI with Uvicorn for the API. Tests are written with pytest. Version control is Git and GitHub, and tasks are tracked in YouTrack. The main choices are explained in [docs/adr/](docs/adr/).
+Training and evaluation use Python 3, Ultralytics (YOLO11s, YOLOv8s, YOLOv10s, YOLO11n-cls for the numbers) and PyTorch on a T4 GPU. The application uses ByteTrack to follow signs, OpenVINO to run the detector on the CPU, OpenCV for reading and writing video, and FastAPI with Uvicorn for the API. The web page is one HTML file without libraries. Tests are written with pytest. Version control is Git and GitHub, and tasks are tracked in YouTrack. The main choices are explained in [docs/adr/](docs/adr/).
 
 `requirements.txt` lists the dependencies of the API. The notebook installs the training dependencies itself.
 
@@ -111,12 +111,13 @@ The documents of PA1 (proposal, literature review, survey, comparisons) are not 
 
 ```text
 app/                                    API, detector, speed reader, warning rules
+app/static/index.html                   Web page
 rtsd_yolo11s/                           Trained weights, training notebooks, results
 poc/                                    Measurements and the demo video
 src/data/                               Dataset scripts
 tests/                                  Automated tests
 docs/                                   Requirements, decisions, measurements
-models/                                 Models exported for the CPU, created locally, not in Git
+models/                                 Other exports for comparisons, created locally, not in Git
 dataset_check_and_baseline_test.ipynb   First YOLOv8n baseline on the first dataset
 requirements.txt                        Dependencies of the API
 requirements-dev.txt                    Also the packages for tests and export
@@ -126,7 +127,7 @@ The `uploads` and `results` folders are created by the API at runtime and are no
 
 ## How to Run
 
-### API on a local machine
+### Web page and API on a local machine
 
 1. Clone the repository and open its folder:
 
@@ -143,31 +144,42 @@ The `uploads` and `results` folders are created by the API at runtime and are no
    source venv/bin/activate       # macOS / Linux
 ```
 
-3. Install the dependencies and start the server. The trained weights are in the repository:
+3. Install the dependencies and start the server. The trained models are in the repository:
 
 ```bash
    pip install -r requirements-dev.txt
-   python -m app.export_model      # optional, makes the detector faster on the CPU
    uvicorn app.main:app
 ```
 
-The API uses `models/best_544x960_openvino_model` if it exists, otherwise `rtsd_yolo11s/models/best.pt`. Another model can be set with the variable `RSR_MODEL`. If that model does not have the 20 project classes, the API reports `"placeholder_model": true`.
+The API uses the INT8 model on the CPU. With an NVIDIA card it can be about 1.8 times faster. For this, install PyTorch with CUDA (about 2 GB), then the API uses the card by itself:
 
-4. Send a video and ask for the result:
+```bash
+   pip install torch==2.14.1+cu130 torchvision==0.29.1+cu130 --index-url https://download.pytorch.org/whl/cu130
+```
+
+Another model can be set with the variable `RSR_MODEL`. If that model does not have the 20 project classes, the API reports `"placeholder_model": true`.
+
+4. Open [http://127.0.0.1:8000](http://127.0.0.1:8000) and choose a video. A video with one drawn sign can be made with this command:
 
 ```bash
    python poc/make_demo_video.py demo.mp4 40
-   curl -F "file=@demo.mp4" http://127.0.0.1:8000/api/v1/videos
-   curl http://127.0.0.1:8000/api/v1/videos/<id>
 ```
 
-The answer has one warning, `Speed Limit 40`. If the number cannot be read, the warning is `Speed Limit` without a number.
+The page shows one warning, `Speed Limit 40`. If the number cannot be read, the warning is `Speed Limit` without a number. The uploaded video is deleted after processing, the result within 24 hours while the server runs. The result can be played on the page if the server runs on Windows. On other systems it can only be downloaded.
 
-Then open [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) to try the endpoints.
+The same without the page:
+
+```bash
+   curl -F "file=@demo.mp4" http://127.0.0.1:8000/api/v1/videos
+   curl http://127.0.0.1:8000/api/v1/videos/<id>
+   curl http://127.0.0.1:8000/api/v1/videos/<id>/warnings.csv
+```
+
+All endpoints are described at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
 
 ## Testing
 
-Automated tests of the application: `python -m pytest`. The OpenVINO tests are skipped until `python -m app.export_model` has been run.
+Automated tests of the application: `python -m pytest`. The tests with the real models take about a minute.
 
 The proof of concept is in [poc/](poc/), its protocol and results are in [docs/poc/](docs/poc/). Decisions are in [docs/adr/](docs/adr/), requirements, backlog and risks in [docs/pa2/](docs/pa2/).
 

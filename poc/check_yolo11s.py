@@ -1,7 +1,7 @@
-"""Speed and accuracy of the YOLO11s detector on the CPU for every runtime and frame size in ADR-004.
+"""Speed and accuracy of the YOLO11s detector on the CPU for every option in ADR-004 and ADR-005.
 
-Usage: python poc/check_yolo11s.py speed A path/to/dashcam.mp4
-       python poc/check_yolo11s.py accuracy A            (needs python src/data/download_rtsd_test.py)
+Usage: python -m poc.check_yolo11s speed A path/to/dashcam.mp4
+       python -m poc.check_yolo11s accuracy A            (needs python src/data/download_rtsd_test.py)
 One configuration per process, because the number of PyTorch threads differs. Results: docs/poc/yolo11s_*.json
 """
 import json
@@ -18,16 +18,20 @@ from ultralytics import YOLO
 from ultralytics.engine.validator import BaseValidator
 from ultralytics.utils.metrics import ap_per_class
 
+from app.detector import CPU_MODEL, WEIGHTS
+
 CONFIGS = {
-    "A": ("PyTorch 544x960", "rtsd_yolo11s/models/best.pt", [544, 960]),
+    "A": ("PyTorch 544x960", WEIGHTS, [544, 960]),
     "B": ("OpenVINO 544x960", "models/best_544x960_openvino_model", [544, 960]),
     "C": ("OpenVINO 384x640", "models/best_384x640_openvino_model", [384, 640]),
+    "D": ("OpenVINO INT8 544x960", CPU_MODEL, [544, 960]),
+    "E": ("PyTorch CUDA 544x960", WEIGHTS, [544, 960]),  # needs PyTorch with CUDA
 }
 DATA, THRESHOLD = Path("data/rtsd_test"), 0.35  # threshold from rtsd_yolo11s/results/results.csv
 
 
-def load(path, shape):
-    model, device = YOLO(path, task="detect"), "intel:cpu" if "openvino" in path else "cpu"
+def load(label, path, shape):
+    model, device = YOLO(path, task="detect"), "cuda:0" if "CUDA" in label else "intel:cpu" if "openvino" in path else "cpu"
 
     def predict(frame, **options):
         return model.predict(frame, imgsz=shape, device=device, verbose=False, **options)[0].boxes
@@ -38,7 +42,7 @@ def load(path, shape):
     return predict
 
 
-def speed(predict, video, frames=100, runs=3):
+def speed(predict, video, frames=199, runs=3):
     cap = cv2.VideoCapture(video)
     images = []
     for i in np.linspace(0, cap.get(cv2.CAP_PROP_FRAME_COUNT) - 1, frames).astype(int):
@@ -95,7 +99,7 @@ def accuracy(predict):
 if __name__ == "__main__":
     mode, key = sys.argv[1:3]
     label, path, shape = CONFIGS[key]
-    result = speed(load(path, shape), sys.argv[3]) if mode == "speed" else accuracy(load(path, shape))
+    result = speed(load(label, path, shape), sys.argv[3]) if mode == "speed" else accuracy(load(label, path, shape))
     target = Path(f"docs/poc/yolo11s_{mode}.json")
     report = json.loads(target.read_text(encoding="utf-8")) if target.exists() else {}
     report[key] = {"label": label, "date": time.strftime("%Y-%m-%d %H:%M"), **result}

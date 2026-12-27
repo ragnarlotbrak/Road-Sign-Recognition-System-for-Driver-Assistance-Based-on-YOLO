@@ -1,6 +1,6 @@
 """Whole chain on one video without saving it (NFR-03), with both warning rules on the same detections.
 
-Usage: python poc/run_chain.py video.mp4 [output.json]
+Usage: python -m poc.run_chain video.mp4 [output.json]
 """
 import json
 import sys

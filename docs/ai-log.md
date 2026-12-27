@@ -33,3 +33,30 @@
 - the default frame size is 544x960, although it does not reach NFR-01.
 
 **What the team has to check:** the author must be able to explain the added code. NFR-01 and NFR-02 are decisions of the team.
+
+## 28 December 2026, speed
+**Tool:** Claude Code, model Claude Opus 5.6.
+
+**Prompt (original, Russian):** "Займись скоростью".
+
+**What the tool did**
+- measured where the time goes and compared the CPU, the integrated graphics and the RTX 3050;
+- wrote poc/quantize_model.py and made the INT8 model in rtsd_yolo11s/models/. The first attempt lost accuracy (precision 64%), this was found by the test on 1,799 frames and corrected;
+- changed app/detector.py so that the model and the device are chosen automatically;
+- changed poc/check_yolo11s.py, src/data/download_rtsd_test.py, app/export_model.py, the tests and the documents, wrote ADR-005.
+
+**What the team has to check:** the measurements of AT-11 and AT-13 should be repeated by a second member, and the author must be able to explain what INT8 and calibration are.
+
+## 28 December 2026, web page
+**Tool:** Claude Code, model Claude Opus 5.6.
+
+**Prompts (original, Russian):** "так давай определимся нам нужен бекенд?", "сделай тогда фронт".
+
+**What the tool did**
+- wrote app/static/index.html;
+- added the progress, the CSV file, the page and the deletion of old files to app/main.py, app/jobs.py and app/cv_pipeline.py;
+- changed the format of the saved video to H.264, because browsers did not play the old one;
+- added 7 tests, wrote ADR-006 and changed the README and the requirements;
+- checked the page in a browser with a dashcam video of 2 minutes, with wrong files and at the width of a phone.
+
+**What the team has to check:** repeat AT-10 in Chrome, and be able to explain the JavaScript of the page.

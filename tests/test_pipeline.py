@@ -1,6 +1,7 @@
 import cv2
 import pytest
 
+import app.cv_pipeline as cv_pipeline
 from app.cv_pipeline import InvalidVideo, process_video
 
 
@@ -21,3 +22,16 @@ def test_damaged_file(tmp_path, tracker):
     bad.write_bytes(b"not a video" * 100)
     with pytest.raises(InvalidVideo):
         process_video(bad, tracker)
+
+
+def test_progress_grows_to_the_end(video, tracker):
+    shares = []
+    process_video(video, tracker, on_progress=shares.append)
+    assert len(shares) == 20 and shares == sorted(shares) and shares[-1] == 1.0
+
+
+def test_large_video_is_saved_smaller(video, tracker, tmp_path, monkeypatch):
+    monkeypatch.setattr(cv_pipeline, "MAX_SIDE", 80)
+    process_video(video, tracker, tmp_path / "out.mp4")
+    cap = cv2.VideoCapture(str(tmp_path / "out.mp4"))
+    assert [cap.get(p) for p in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT, cv2.CAP_PROP_FRAME_COUNT)] == [80, 48, 20]
