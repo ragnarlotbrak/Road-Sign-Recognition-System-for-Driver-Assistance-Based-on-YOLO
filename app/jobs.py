@@ -1,5 +1,8 @@
 """In-process job queue (ADR-003): one worker, one video at a time, state kept in memory."""
 import logging
+import re
+import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -7,6 +10,8 @@ from pathlib import Path
 from app.cv_pipeline import InvalidVideo, process_video
 
 log = logging.getLogger(__name__)
+HOUR = 3600
+KEEP_S = 23 * HOUR  # checked every hour, so no file is older than 24 h (SEC-03)
 
 
 class JobQueue:
@@ -34,12 +39,32 @@ class JobQueue:
     def video_path(self, job_id):
         return self.results / f"{job_id}.mp4"
 
+    def clean_every_hour(self):
+        self.delete_old_files()
+        timer = threading.Timer(HOUR, self.clean_every_hour)
+        timer.daemon = True  # does not keep the server running
+        timer.start()
+
+    def delete_old_files(self):
+        """Delete old results, and uploads that stayed after a crash. Other files in the folders are not touched:
+        a file is ours only if its name is a job id."""
+        for path in [*self.uploads.iterdir(), *self.results.iterdir()]:
+            try:
+                if re.fullmatch(r"[0-9a-f]{32}", path.stem) and time.time() - path.stat().st_mtime > KEEP_S:
+                    path.unlink()
+                    self._jobs.pop(path.stem, None)
+            except OSError:  # Windows does not delete a file that somebody is watching, the next check will do it
+                log.warning("could not delete %s", path.name)
+
     def _run(self, job_id, input_path):
-        self._jobs[job_id] = {"id": job_id, "status": "processing"}
+        def report(share):
+            self._jobs[job_id] = {"id": job_id, "status": "processing", "progress": round(share, 2)}
+
+        report(0.0)
         try:
             if self._tracker is None:
                 self._tracker = self._tracker_factory()
-            result = process_video(input_path, self._tracker, self.video_path(job_id))
+            result = process_video(input_path, self._tracker, self.video_path(job_id), on_progress=report)
             self._jobs[job_id] = {"id": job_id, "status": "done", "model": self._tracker.model_path,
                                   "placeholder_model": self._tracker.is_placeholder, "result": result}
         except InvalidVideo as e:

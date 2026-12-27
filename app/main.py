@@ -1,7 +1,10 @@
+import csv
+import io
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from app.detector import YoloSignTracker
 from app.jobs import JobQueue
@@ -9,11 +12,23 @@ from app.jobs import JobQueue
 ALLOWED = {".mp4", ".avi", ".mov"}
 MAX_BYTES = 300 * 1024 * 1024
 CHUNK = 1024 * 1024
+PAGE = Path(__file__).parent / "static" / "index.html"
+CSV_COLUMNS = ["time_s", "first_seen_s", "sign", "confidence", "track_id"]
 
 
 def create_app(queue=None):
-    app = FastAPI(title="Road Sign Recognition API", version="0.2.0")
     queue = queue or JobQueue(YoloSignTracker)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        queue.clean_every_hour()
+        yield
+
+    app = FastAPI(title="Road Sign Recognition API", version="0.3.0", lifespan=lifespan)
+
+    @app.get("/", include_in_schema=False)
+    def page():
+        return FileResponse(PAGE)
 
     @app.post("/api/v1/videos", status_code=202)
     def upload_video(file: UploadFile = File(...)):
@@ -40,11 +55,24 @@ def create_app(queue=None):
             raise HTTPException(404, "Unknown job.")
         return job
 
-    @app.get("/api/v1/videos/{job_id}/video")
-    def job_video(job_id: str):
+    def finished(job_id):
         job = queue.get(job_id)
         if job is None or job["status"] != "done":
             raise HTTPException(404, "The result is not ready.")
+        return job
+
+    @app.get("/api/v1/videos/{job_id}/warnings.csv")
+    def job_csv(job_id: str):
+        text = io.StringIO()
+        writer = csv.DictWriter(text, CSV_COLUMNS)
+        writer.writeheader()
+        writer.writerows(finished(job_id)["result"]["warnings"])
+        return Response(text.getvalue(), media_type="text/csv",
+                        headers={"Content-Disposition": 'attachment; filename="warnings.csv"'})
+
+    @app.get("/api/v1/videos/{job_id}/video")
+    def job_video(job_id: str):
+        finished(job_id)
         return FileResponse(queue.video_path(job_id), media_type="video/mp4")
 
     return app

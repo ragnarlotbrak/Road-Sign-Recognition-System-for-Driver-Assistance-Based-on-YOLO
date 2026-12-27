@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Road sign recognition</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='19' fill='%23c8102e'/%3E%3Crect x='8' y='16' width='24' height='8' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --sky: #e3ebf0; --sheet: #fff; --ink: #16232d; --quiet: #4c5f6d; --line: #c3d0d9;
+    --blue: #0a56a4; --red: #c8102e; --yellow: #f6c700; --asphalt: #3b4046;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  /* Bahnschrift is the DIN typeface of road signs and a part of Windows, so nothing is loaded from the internet. */
+  body { margin: 0; background: var(--sky); color: var(--ink); font: 1rem/1.5 Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; }
+  main { max-width: 74rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+  h1 { font-size: 1.25rem; font-weight: 600; margin: 0 0 1rem; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+  /* The panel looks like a blue direction sign and always says what is happening now. */
+  .panel { background: var(--blue); color: #fff; border-radius: 14px; padding: 6px; }
+  .panel > div { border: 3px solid #fff; border-radius: 9px; padding: 1.5rem 1.75rem; display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center; justify-content: space-between; }
+  .panel.over { background: #07407c; }
+  #state { font-size: clamp(1.5rem, 3.4vw, 2.25rem); line-height: 1.15; margin: 0; overflow-wrap: anywhere; }
+  #note { margin: .4rem 0 0; }
+  .choose { background: #fff; color: var(--blue); font-weight: 600; font-size: 1.125rem; border-radius: 6px; padding: .7rem 1.4rem; cursor: pointer; white-space: nowrap; }
+  .choose:hover { background: var(--yellow); color: var(--ink); }
+  .choose:focus-within { outline: 3px solid var(--yellow); outline-offset: 3px; }
+  .choose input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+
+  /* The road is the time scale of the video. Signs stand where the warnings were given. */
+  #caption { margin: 2rem 0 .5rem; color: var(--quiet); }
+  .scroll { overflow-x: auto; }
+  .road { position: relative; }
+  .asphalt { position: absolute; inset: auto 0 0; height: 3.25rem; background: var(--asphalt); border-radius: 4px; }
+  .track { position: absolute; inset: 0 1.75rem; }
+  .dashes { position: absolute; left: 0; bottom: 2rem; height: 4px; width: 100%; background: repeating-linear-gradient(90deg, #fff 0 22px, transparent 22px 40px); opacity: .25; }
+  #passed { width: 0; opacity: 1; }
+  .tick { position: absolute; bottom: .3rem; transform: translateX(-50%); color: #fff; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+  .post { position: absolute; bottom: 3.25rem; width: 3px; margin-left: -1.5px; background: #8a99a4; }
+  .post > * { position: absolute; bottom: 100%; left: 50%; width: 38px; height: 38px; margin: 0 0 -2px -19px; padding: 0; border: 0; background: none; }
+  .post button { cursor: pointer; border-radius: 6px; }
+  .post svg, td svg { display: block; width: 100%; height: 100%; }
+  .post.now { z-index: 9 !important; }
+  .post.now button { transform: scale(1.35); transform-origin: bottom; }
+
+  #result { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(17rem, 1fr); gap: 1.5rem; margin-top: 1.5rem; align-items: start; }
+  video { display: block; width: 100%; max-height: 70vh; background: #000; border-radius: 6px; }
+  .links { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: .75rem 0 0; }
+  a { color: var(--blue); text-underline-offset: 3px; }
+  .list { background: var(--sheet); border-radius: 6px; max-height: 70vh; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { position: sticky; top: 0; background: var(--sheet); text-align: left; font-weight: 600; box-shadow: inset 0 -2px var(--ink); }
+  th, td { padding: .5rem .75rem; }
+  td { border-bottom: 1px solid var(--line); }
+  td .sign { display: flex; align-items: center; gap: .6rem; }
+  td .icon { flex: none; width: 28px; height: 28px; }
+  td button { font: inherit; color: var(--blue); background: none; border: 0; padding: .25rem 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .number { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.now { background: #fff3b8; }
+  footer { margin-top: 2.5rem; color: var(--quiet); max-width: 46rem; }
+
+  @media (max-width: 52rem) {
+    #result { grid-template-columns: minmax(0, 1fr); }
+    .panel > div { padding: 1.25rem; }
+    .list { max-height: none; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #passed { transition: width .4s linear; }
+    .post button { transition: transform .15s; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Road sign recognition</h1>
+
+  <section class="panel" id="panel">
+    <div>
+      <div>
+        <p id="state" role="status">Find the road signs in a dashcam video</p>
+        <p id="note">Choose a video or drop it here. MP4, AVI or MOV, up to 300 MB.</p>
+      </div>
+      <label class="choose" id="choose"><span id="choose-text">Choose a video</span>
+        <input type="file" id="file" accept=".mp4,.avi,.mov"></label>
+    </div>
+  </section>
+
+  <p id="caption">The system knows these 20 signs</p>
+  <div class="scroll"><div class="road" id="road">
+    <div class="asphalt"></div>
+    <div class="track" id="track"><div class="dashes"></div><div class="dashes" id="passed"></div><div id="posts"></div></div>
+  </div></div>
+
+  <section id="result" hidden>
+    <div>
+      <video id="video" controls playsinline></video>
+      <p id="video-error" hidden>This browser cannot play the file. Download the video to watch it.</p>
+      <p class="links"><a id="get-video" download="signs.mp4">Download the video</a> <a id="get-csv" download="warnings.csv">Download the table (CSV)</a></p>
+    </div>
+    <div class="list" id="list">
+      <table>
+        <thead><tr><th scope="col">Time</th><th scope="col">Sign</th><th scope="col" class="number">Confidence</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>This is a student prototype, not a safety device. It says which sign was seen and can miss signs or be wrong.
+    The uploaded video is deleted after processing, the result within 24 hours. <a href="/docs">API documentation</a></footer>
+</main>
+
+<script>
+const API = "/api/v1/videos";
+const $ = id => document.getElementById(id);
+
+// ---------- Pictures of the signs. The names are the same as in app/signs.py, a test compares them. ----------
+const disc = (fill, edge) => `<circle cx="20" cy="20" r="17" fill="${fill}" stroke="${edge}" stroke-width="4"/>`;
+const square = '<rect x="2" y="2" width="36" height="36" rx="4" fill="#0a56a4"/>';
+const triangle = '<path d="M20 5 37 35H3Z" fill="#fff" stroke="#c8102e" stroke-width="4" stroke-linejoin="round"/>';
+const line = (d, color, width) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"/>`;
+const person = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><circle r="2.2" cy="-7"/><path d="M-1.5-4h3l3 4-1 1-2-2 .5 3 3 6h-2.5L0 3l-3 5h-2.5l3-6 .5-3-2 2-1-1z"/></g>`;
+const car = (x, color) => `<path d="M${x} 25v-5l1.5-4h6l1.5 4v5h-2v-1.5h-5V25z" fill="${color}"/>`;
+const PICTURES = {
+  "Speed Limit": n => disc("#fff", "#c8102e") + `<text x="20" y="26" text-anchor="middle" font-size="${n.length > 2 ? 13 : 17}" font-weight="700">${n}</text>`,
+  "Stop": () => '<path d="M12 2h16l10 10v16L28 38H12L2 28V12Z" fill="#c8102e"/><text x="20" y="24.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">STOP</text>',
+  "Give Way": () => '<path d="M3 6h34L20 36Z" fill="#fff" stroke="#c8102e" stroke-width="4" stroke-linejoin="round"/>',
+  "Main Road": () => '<path d="M20 1 39 20 20 39 1 20Z" fill="#fff" stroke="#8a99a4"/><path d="M20 8 32 20 20 32 8 20Z" fill="#f6c700"/>',
+  "Pedestrian Crossing": () => square + '<path d="M20 6 35 34H5Z" fill="#fff"/>' + person(20, 23, .95) + line("M11 32.5h18", "#16232d", 1.5),
+  "No Entry": () => '<circle cx="20" cy="20" r="19" fill="#c8102e"/><rect x="8" y="16" width="24" height="8" fill="#fff"/>',
+  "Children": () => triangle + person(16, 25, .8) + person(24, 26, .7),
+  "No Overtaking": () => disc("#fff", "#c8102e") + car(9.5, "#c8102e") + car(21.5, "#16232d"),
+  "Crossing Ahead": () => triangle + person(20, 23, .85) + line("M12 31.5h16", "#16232d", 2),
+  "Speed Bump Ahead": () => triangle + '<path d="M9 31v-2h4c2-8 12-8 14 0h4v2z"/>',
+  "Road Works": () => triangle + person(17, 24, .85) + line("M18 21l6 9", "#16232d", 1.3) + '<path d="M22 31c1-4 6-4 7 0z"/>',
+  "Side Road Junction": () => triangle + line("M20 14v17", "#16232d", 4) + line("M20 24h7", "#16232d", 2),
+  "Dangerous Curve": () => triangle + line("M17 31v-6l6-4v-3", "#16232d", 3) + '<path d="M19 18h8l-4-5z"/>',
+  "No Stopping": () => disc("#0a56a4", "#c8102e") + line("M8 8 32 32M32 8 8 32", "#c8102e", 4),
+  "No Parking": () => disc("#0a56a4", "#c8102e") + line("M8 8 32 32", "#c8102e", 4),
+  "End of Limit": () => disc("#fff", "#8a99a4") + line("M27 8 8 27M31 10 10 31M33 14 14 33", "#16232d", 1.6),
+  "Pass Obstacle": () => '<circle cx="20" cy="20" r="19" fill="#0a56a4"/>' + line("M11 11 25 25", "#fff", 5) + '<path d="M29 17v12H17z" fill="#fff"/>',
+  "Go Straight": () => '<circle cx="20" cy="20" r="19" fill="#0a56a4"/>' + line("M20 33V15", "#fff", 5) + '<path d="M11 18h18L20 6z" fill="#fff"/>',
+  "Bus Stop": () => square + '<rect x="7" y="9" width="26" height="22" fill="#fff"/><path d="M10 14h20v11h-2a2 2 0 0 1-4 0h-8a2 2 0 0 1-4 0h-2z"/>' + line("M12 17.5h16", "#fff", 3),
+  "Parking": () => square + '<text x="20" y="31" text-anchor="middle" font-size="31" font-weight="700" fill="#fff">P</text>',
+};
+
+function picture(label) {  // "Speed Limit 40" -> the round sign with 40
+  const [, name, number] = label.match(/^(.*?)(?: (\d+))?$/);
+  const draw = PICTURES[name] || (() => disc("#fff", "#8a99a4"));
+  const box = document.createElement("span");
+  box.innerHTML = `<svg viewBox="0 0 40 40" fill="#16232d" aria-hidden="true">${draw(number || "")}</svg>`;
+  return box.firstChild;
+}
+
+// ---------- Road ----------
+const clock = (s, digits = 0) => {  // 67.84 -> 1:07 or 1:07.8
+  const t = digits ? Math.round(s * 10) : Math.floor(s) * 10;
+  return `${Math.floor(t / 600)}:${String(Math.floor(t / 10) % 60).padStart(2, "0")}${digits ? "." + t % 10 : ""}`;
+};
+
+let redraw;  // draws the current road again when the window changes its width
+
+function drawRoad(signs, duration) {
+  redraw = () => {
+    $("posts").replaceChildren();
+    $("road").style.minWidth = duration ? `${signs.length * 22}px` : 0;  // a phone scrolls a road with many signs
+    const width = $("track").clientWidth, busyUntil = [-99, -99, -99];
+    let highest = 0;
+    for (const sign of signs) {
+      const x = sign.share * width;
+      let level = busyUntil.findIndex(end => x >= end);  // signs that are close stand on posts of different height
+      if (level < 0) level = busyUntil.indexOf(Math.min(...busyUntil));
+      busyUntil[level] = x + 41;
+      highest = Math.max(highest, level);
+      const post = document.createElement("div"), face = document.createElement(sign.onclick ? "button" : "span");
+      post.className = "post";
+      post.style.cssText = `left:${sign.share * 100}%;height:${14 + level * 41}px;z-index:${3 - level}`;
+      face.title = sign.text;
+      face.setAttribute("aria-label", sign.text);
+      if (sign.onclick) face.onclick = sign.onclick; else face.setAttribute("role", "img");
+      face.append(picture(sign.label));
+      post.append(face);
+      $("posts").append(post);
+      sign.post = post;
+    }
+    $("road").style.height = `${120 + highest * 41}px`;
+    if (!duration) return;
+    const step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800].find(s => s / duration * width >= 60) || 3600;
+    for (let t = 0; t <= duration; t += step) {
+      const tick = document.createElement("span");
+      tick.className = "tick";
+      tick.style.left = `${t / duration * 100}%`;
+      tick.textContent = clock(t);
+      $("posts").append(tick);
+    }
+  };
+  redraw();
+}
+
+function showKnownSigns() {
+  const names = Object.keys(PICTURES);
+  $("caption").textContent = `The system knows these ${names.length} signs`;
+  drawRoad(names.map((name, i) => ({label: name === "Speed Limit" ? "Speed Limit 50" : name, text: name, share: i / (names.length - 1)})));
+}
+
+// ---------- States of the page ----------
+let busy = false, name = "the video", current = null;
+
+function say(state, note, working) {
+  busy = working;
+  $("state").textContent = state;
+  $("note").textContent = note;
+  $("choose").hidden = working;
+  $("choose-text").textContent = current ? "Choose another video" : "Choose a video";
+}
+
+function showResult(job) {
+  const {warnings, video_s, processing_s} = job.result, video = $("video"), n = warnings.length;
+  say(n ? `${n} ${n === 1 ? "warning" : "warnings"} in ${clock(video_s)} of video` : `No signs found in ${name}`,
+      (n ? "" : "A sign must be readable in at least 3 frames. Try a video where signs are closer. ") +
+      `Processed in ${Math.round(processing_s)} s.` +
+      (job.placeholder_model ? " The model in use does not know the 20 project signs, so most signs are missed." : ""), false);
+  $("caption").textContent = n ? "Where the warnings were given. Choose a sign to see it in the video." : "";
+
+  video.hidden = false;
+  $("video-error").hidden = true;
+  video.src = $("get-video").href = `${API}/${job.id}/video`;
+  $("get-csv").href = `${API}/${job.id}/warnings.csv`;
+
+  $("rows").replaceChildren();
+  const signs = warnings.map(w => {
+    const seek = () => { video.currentTime = w.first_seen_s; video.scrollIntoView({block: "nearest"}); };
+    const row = $("rows").insertRow(), time = document.createElement("button"), sign = document.createElement("span"), icon = document.createElement("span");
+    time.textContent = clock(w.time_s, 1);
+    time.title = "Show in the video";
+    time.onclick = seek;
+    row.insertCell().append(time);
+    icon.className = "icon";
+    icon.append(picture(w.sign));
+    sign.className = "sign";
+    sign.append(icon, w.sign);
+    row.insertCell().append(sign);
+    const confidence = row.insertCell();
+    confidence.className = "number";
+    confidence.textContent = `${Math.round(w.confidence * 100)}%`;
+    return {label: w.sign, text: `${clock(w.time_s, 1)} ${w.sign}`, share: Math.min(w.time_s / video_s, 1), onclick: seek, row, w};
+  });
+  $("list").hidden = !n;
+  $("result").hidden = false;
+  drawRoad(signs, video_s);
+
+  // While the video plays, the road shows the position and the signs that are visible now are marked.
+  const follow = () => {
+    const t = video.currentTime;
+    $("passed").style.width = `${Math.min(t / video_s, 1) * 100}%`;
+    for (const {row, post, w} of signs) {
+      const now = t >= w.first_seen_s && t <= w.time_s + 1;
+      if (now && !row.classList.contains("now") && !video.paused) $("list").scrollTop = row.offsetTop - $("list").clientHeight / 2;
+      row.classList.toggle("now", now);
+      post.classList.toggle("now", now);
+    }
+  };
+  video.ontimeupdate = video.onseeked = follow;
+  $("passed").style.width = 0;
+}
+
+// ---------- Server ----------
+async function ask(path, options) {
+  let answer;
+  try {
+    answer = await fetch(API + path, options);
+  } catch {
+    throw new Error("The server does not answer. Check that it is running and try again.");
+  }
+  const body = await answer.json().catch(() => ({}));
+  if (answer.status === 404) throw new Error("This result is no longer on the server. Choose the video again.");
+  if (!answer.ok) throw new Error(body.detail || `The server answered with the code ${answer.status}.`);
+  return body;
+}
+
+async function watch(id) {
+  current = id;
+  for (;;) {
+    const job = await ask("/" + id);
+    if (job.status === "done") return showResult(job);
+    if (job.status === "failed") throw new Error(job.error);
+    if (job.status === "queued") say(`${name} is waiting`, "Another video is processed first.", true);
+    else {
+      const percent = Math.round((job.progress || 0) * 100);
+      say(`Looking for signs in ${name}`, percent ? `${percent}% of the video` : "Starting the model. The first video takes a few seconds longer.", true);
+      $("passed").style.width = `${percent}%`;
+    }
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+}
+
+async function run(work) {
+  try {
+    await work();
+  } catch (error) {
+    current = null;
+    history.replaceState(null, "", location.pathname);
+    $("passed").style.width = 0;
+    say("The video was not processed", error.message, false);
+  }
+}
+
+const upload = file => run(async () => {
+  name = file.name;
+  $("video").removeAttribute("src");
+  $("result").hidden = true;
+  $("passed").style.width = 0;
+  showKnownSigns();
+  say(`Uploading ${name}`, "", true);
+  const form = new FormData();
+  form.append("file", file);
+  const {id} = await ask("", {method: "POST", body: form});
+  history.replaceState(null, "", "#" + id);  // the result opens again after a reload of the page
+  await watch(id);
+});
+
+$("file").onchange = event => {
+  const [file] = event.target.files;
+  if (file) upload(file);
+  event.target.value = "";
+};
+$("video").onerror = () => {
+  if (!$("video").getAttribute("src")) return;
+  $("video").hidden = true;
+  $("video-error").hidden = false;
+};
+addEventListener("dragover", event => { event.preventDefault(); $("panel").classList.toggle("over", !busy); });
+addEventListener("dragleave", () => $("panel").classList.remove("over"));
+addEventListener("drop", event => {
+  event.preventDefault();
+  $("panel").classList.remove("over");
+  if (!busy && event.dataTransfer.files[0]) upload(event.dataTransfer.files[0]);
+});
+addEventListener("resize", () => redraw());
+
+showKnownSigns();
+if (/^#[0-9a-f]{32}$/.test(location.hash)) run(() => watch(location.hash.slice(1)));
+</script>
+</body>
+</html>

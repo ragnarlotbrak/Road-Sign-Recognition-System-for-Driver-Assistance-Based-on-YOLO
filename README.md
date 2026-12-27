@@ -59,7 +59,7 @@ Measured in the application on a laptop with an i5-11400H, same test frames:
 | NVIDIA RTX 3050 with CUDA, optional | 67.3 | 59.3 | 0.943 | 91.2% |
 | The same model without INT8 on the CPU | 14.1 | 13.8 | 0.943 | 91.2% |
 
-The target of 30 FPS (NFR-01, NFR-03) is reached on the CPU. Saving the video with drawn signs takes extra time. Details are in [ADR-005](docs/adr/ADR-005.md).
+The target of 30 FPS (NFR-01, NFR-03) is reached on the CPU. With the video with drawn signs saved, as on the web page, it was 32.0 FPS in one run. Details are in [ADR-005](docs/adr/ADR-005.md).
 
 Known limits:
 
@@ -90,7 +90,7 @@ Two other datasets are described in this repository. Do not measure the current 
 
 ## Selected Technologies
 
-Training and evaluation use Python 3, Ultralytics (YOLO11s, YOLOv8s, YOLOv10s, YOLO11n-cls for the numbers) and PyTorch on a T4 GPU. The application uses ByteTrack to follow signs, OpenVINO to run the detector on the CPU, OpenCV for reading video, and FastAPI with Uvicorn for the API. Tests are written with pytest. Version control is Git and GitHub, and tasks are tracked in YouTrack. The main choices are explained in [docs/adr/](docs/adr/).
+Training and evaluation use Python 3, Ultralytics (YOLO11s, YOLOv8s, YOLOv10s, YOLO11n-cls for the numbers) and PyTorch on a T4 GPU. The application uses ByteTrack to follow signs, OpenVINO to run the detector on the CPU, OpenCV for reading and writing video, and FastAPI with Uvicorn for the API. The web page is one HTML file without libraries. Tests are written with pytest. Version control is Git and GitHub, and tasks are tracked in YouTrack. The main choices are explained in [docs/adr/](docs/adr/).
 
 `requirements.txt` lists the dependencies of the API. The notebook installs the training dependencies itself.
 
@@ -111,6 +111,7 @@ The documents of PA1 (proposal, literature review, survey, comparisons) are not 
 
 ```text
 app/                                    API, detector, speed reader, warning rules
+app/static/index.html                   Web page
 rtsd_yolo11s/                           Trained weights, training notebooks, results
 poc/                                    Measurements and the demo video
 src/data/                               Dataset scripts
@@ -126,7 +127,7 @@ The `uploads` and `results` folders are created by the API at runtime and are no
 
 ## How to Run
 
-### API on a local machine
+### Web page and API on a local machine
 
 1. Clone the repository and open its folder:
 
@@ -158,17 +159,23 @@ The API uses the INT8 model on the CPU. With an NVIDIA card it can be about 1.8 
 
 Another model can be set with the variable `RSR_MODEL`. If that model does not have the 20 project classes, the API reports `"placeholder_model": true`.
 
-4. Send a video and ask for the result:
+4. Open [http://127.0.0.1:8000](http://127.0.0.1:8000) and choose a video. A video with one drawn sign can be made with this command:
 
 ```bash
    python poc/make_demo_video.py demo.mp4 40
-   curl -F "file=@demo.mp4" http://127.0.0.1:8000/api/v1/videos
-   curl http://127.0.0.1:8000/api/v1/videos/<id>
 ```
 
-The answer has one warning, `Speed Limit 40`. If the number cannot be read, the warning is `Speed Limit` without a number.
+The page shows one warning, `Speed Limit 40`. If the number cannot be read, the warning is `Speed Limit` without a number. The uploaded video is deleted after processing, the result within 24 hours while the server runs. The result can be played on the page if the server runs on Windows. On other systems it can only be downloaded.
 
-Then open [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) to try the endpoints.
+The same without the page:
+
+```bash
+   curl -F "file=@demo.mp4" http://127.0.0.1:8000/api/v1/videos
+   curl http://127.0.0.1:8000/api/v1/videos/<id>
+   curl http://127.0.0.1:8000/api/v1/videos/<id>/warnings.csv
+```
+
+All endpoints are described at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
 
 ## Testing
 
