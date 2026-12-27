@@ -1,0 +1,476 @@
+{
+ "D": {
+  "date": "2026-12-28 02:43",
+  "model": "rtsd_yolo11s/models/best_544x960_int8_openvino_model",
+  "frames": 2999,
+  "video_s": 119.96,
+  "chain_fps_per_run": [
+   33.9,
+   33.9,
+   33.7
+  ],
+  "warnings": [
+   {
+    "time_s": 4.12,
+    "first_seen_s": 4.04,
+    "sign": "Give Way",
+    "confidence": 0.673,
+    "track_id": 2
+   },
+   {
+    "time_s": 9.0,
+    "first_seen_s": 8.84,
+    "sign": "Bus Stop",
+    "confidence": 0.476,
+    "track_id": 5
+   },
+   {
+    "time_s": 9.68,
+    "first_seen_s": 9.6,
+    "sign": "No Parking",
+    "confidence": 0.628,
+    "track_id": 9
+   },
+   {
+    "time_s": 11.0,
+    "first_seen_s": 10.88,
+    "sign": "No Entry",
+    "confidence": 0.681,
+    "track_id": 10
+   },
+   {
+    "time_s": 13.4,
+    "first_seen_s": 13.16,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.617,
+    "track_id": 19
+   },
+   {
+    "time_s": 15.64,
+    "first_seen_s": 15.48,
+    "sign": "End of Limit",
+    "confidence": 0.518,
+    "track_id": 28
+   },
+   {
+    "time_s": 17.24,
+    "first_seen_s": 16.96,
+    "sign": "Go Straight",
+    "confidence": 0.569,
+    "track_id": 34
+   },
+   {
+    "time_s": 18.68,
+    "first_seen_s": 18.56,
+    "sign": "Give Way",
+    "confidence": 0.514,
+    "track_id": 42
+   },
+   {
+    "time_s": 22.48,
+    "first_seen_s": 22.2,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.387,
+    "track_id": 63
+   },
+   {
+    "time_s": 22.88,
+    "first_seen_s": 22.8,
+    "sign": "Bus Stop",
+    "confidence": 0.536,
+    "track_id": 65
+   },
+   {
+    "time_s": 35.8,
+    "first_seen_s": 35.72,
+    "sign": "Children",
+    "confidence": 0.582,
+    "track_id": 81
+   },
+   {
+    "time_s": 36.84,
+    "first_seen_s": 36.76,
+    "sign": "Speed Bump Ahead",
+    "confidence": 0.68,
+    "track_id": 85
+   },
+   {
+    "time_s": 37.36,
+    "first_seen_s": 35.72,
+    "sign": "Speed Limit 40",
+    "confidence": 0.706,
+    "track_id": 81
+   },
+   {
+    "time_s": 46.28,
+    "first_seen_s": 46.2,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.468,
+    "track_id": 103
+   },
+   {
+    "time_s": 48.04,
+    "first_seen_s": 47.96,
+    "sign": "Bus Stop",
+    "confidence": 0.537,
+    "track_id": 104
+   },
+   {
+    "time_s": 58.32,
+    "first_seen_s": 58.12,
+    "sign": "Main Road",
+    "confidence": 0.511,
+    "track_id": 114
+   },
+   {
+    "time_s": 62.88,
+    "first_seen_s": 62.8,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.517,
+    "track_id": 122
+   },
+   {
+    "time_s": 69.52,
+    "first_seen_s": 69.4,
+    "sign": "Children",
+    "confidence": 0.435,
+    "track_id": 138
+   },
+   {
+    "time_s": 74.84,
+    "first_seen_s": 74.76,
+    "sign": "Children",
+    "confidence": 0.594,
+    "track_id": 144
+   },
+   {
+    "time_s": 75.56,
+    "first_seen_s": 74.72,
+    "sign": "Speed Limit 40",
+    "confidence": 0.539,
+    "track_id": 143
+   },
+   {
+    "time_s": 78.96,
+    "first_seen_s": 78.84,
+    "sign": "Pass Obstacle",
+    "confidence": 0.55,
+    "track_id": 154
+   },
+   {
+    "time_s": 79.12,
+    "first_seen_s": 78.84,
+    "sign": "No Stopping",
+    "confidence": 0.786,
+    "track_id": 154
+   },
+   {
+    "time_s": 81.56,
+    "first_seen_s": 81.36,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.508,
+    "track_id": 161
+   },
+   {
+    "time_s": 81.64,
+    "first_seen_s": 80.96,
+    "sign": "Bus Stop",
+    "confidence": 0.423,
+    "track_id": 158
+   },
+   {
+    "time_s": 88.84,
+    "first_seen_s": 88.76,
+    "sign": "Bus Stop",
+    "confidence": 0.523,
+    "track_id": 171
+   },
+   {
+    "time_s": 98.32,
+    "first_seen_s": 98.24,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.551,
+    "track_id": 178
+   },
+   {
+    "time_s": 103.44,
+    "first_seen_s": 103.36,
+    "sign": "Children",
+    "confidence": 0.759,
+    "track_id": 181
+   },
+   {
+    "time_s": 106.0,
+    "first_seen_s": 105.88,
+    "sign": "Parking",
+    "confidence": 0.587,
+    "track_id": 183
+   },
+   {
+    "time_s": 107.76,
+    "first_seen_s": 107.6,
+    "sign": "Children",
+    "confidence": 0.395,
+    "track_id": 186
+   },
+   {
+    "time_s": 108.4,
+    "first_seen_s": 108.24,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.477,
+    "track_id": 189
+   },
+   {
+    "time_s": 108.4,
+    "first_seen_s": 108.16,
+    "sign": "Bus Stop",
+    "confidence": 0.756,
+    "track_id": 188
+   },
+   {
+    "time_s": 111.16,
+    "first_seen_s": 110.44,
+    "sign": "Main Road",
+    "confidence": 0.47,
+    "track_id": 193
+   },
+   {
+    "time_s": 115.84,
+    "first_seen_s": 115.72,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.515,
+    "track_id": 198
+   }
+  ]
+ },
+ "E": {
+  "date": "2026-12-28 02:47",
+  "model": "rtsd_yolo11s/models/best.pt",
+  "frames": 2999,
+  "video_s": 119.96,
+  "chain_fps_per_run": [
+   57.0,
+   60.5,
+   60.3
+  ],
+  "warnings": [
+   {
+    "time_s": 9.12,
+    "first_seen_s": 8.88,
+    "sign": "Bus Stop",
+    "confidence": 0.516,
+    "track_id": 4
+   },
+   {
+    "time_s": 11.04,
+    "first_seen_s": 10.96,
+    "sign": "No Entry",
+    "confidence": 0.655,
+    "track_id": 9
+   },
+   {
+    "time_s": 13.48,
+    "first_seen_s": 13.4,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.426,
+    "track_id": 19
+   },
+   {
+    "time_s": 17.0,
+    "first_seen_s": 16.8,
+    "sign": "Go Straight",
+    "confidence": 0.553,
+    "track_id": 28
+   },
+   {
+    "time_s": 18.68,
+    "first_seen_s": 18.56,
+    "sign": "Give Way",
+    "confidence": 0.486,
+    "track_id": 35
+   },
+   {
+    "time_s": 22.6,
+    "first_seen_s": 22.2,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.497,
+    "track_id": 51
+   },
+   {
+    "time_s": 22.88,
+    "first_seen_s": 22.8,
+    "sign": "Bus Stop",
+    "confidence": 0.536,
+    "track_id": 53
+   },
+   {
+    "time_s": 35.8,
+    "first_seen_s": 35.72,
+    "sign": "Children",
+    "confidence": 0.482,
+    "track_id": 63
+   },
+   {
+    "time_s": 37.16,
+    "first_seen_s": 35.72,
+    "sign": "Speed Bump Ahead",
+    "confidence": 0.669,
+    "track_id": 63
+   },
+   {
+    "time_s": 37.16,
+    "first_seen_s": 36.88,
+    "sign": "Speed Limit 40",
+    "confidence": 0.688,
+    "track_id": 66
+   },
+   {
+    "time_s": 46.28,
+    "first_seen_s": 46.2,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.43,
+    "track_id": 80
+   },
+   {
+    "time_s": 48.08,
+    "first_seen_s": 48.0,
+    "sign": "Bus Stop",
+    "confidence": 0.504,
+    "track_id": 82
+   },
+   {
+    "time_s": 58.36,
+    "first_seen_s": 58.12,
+    "sign": "Main Road",
+    "confidence": 0.477,
+    "track_id": 91
+   },
+   {
+    "time_s": 63.12,
+    "first_seen_s": 62.84,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.435,
+    "track_id": 98
+   },
+   {
+    "time_s": 68.08,
+    "first_seen_s": 67.88,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.605,
+    "track_id": 111
+   },
+   {
+    "time_s": 69.6,
+    "first_seen_s": 69.52,
+    "sign": "Children",
+    "confidence": 0.489,
+    "track_id": 113
+   },
+   {
+    "time_s": 75.12,
+    "first_seen_s": 74.76,
+    "sign": "Children",
+    "confidence": 0.505,
+    "track_id": 119
+   },
+   {
+    "time_s": 75.64,
+    "first_seen_s": 74.72,
+    "sign": "Speed Limit 40",
+    "confidence": 0.545,
+    "track_id": 118
+   },
+   {
+    "time_s": 78.96,
+    "first_seen_s": 78.84,
+    "sign": "Pass Obstacle",
+    "confidence": 0.502,
+    "track_id": 130
+   },
+   {
+    "time_s": 79.08,
+    "first_seen_s": 78.84,
+    "sign": "No Stopping",
+    "confidence": 0.757,
+    "track_id": 130
+   },
+   {
+    "time_s": 81.56,
+    "first_seen_s": 81.36,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.486,
+    "track_id": 136
+   },
+   {
+    "time_s": 81.68,
+    "first_seen_s": 80.96,
+    "sign": "Bus Stop",
+    "confidence": 0.523,
+    "track_id": 133
+   },
+   {
+    "time_s": 88.84,
+    "first_seen_s": 88.76,
+    "sign": "Bus Stop",
+    "confidence": 0.429,
+    "track_id": 143
+   },
+   {
+    "time_s": 98.32,
+    "first_seen_s": 98.24,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.493,
+    "track_id": 150
+   },
+   {
+    "time_s": 103.48,
+    "first_seen_s": 103.4,
+    "sign": "Children",
+    "confidence": 0.776,
+    "track_id": 153
+   },
+   {
+    "time_s": 106.0,
+    "first_seen_s": 105.88,
+    "sign": "Parking",
+    "confidence": 0.534,
+    "track_id": 155
+   },
+   {
+    "time_s": 107.84,
+    "first_seen_s": 107.76,
+    "sign": "Children",
+    "confidence": 0.537,
+    "track_id": 160
+   },
+   {
+    "time_s": 108.4,
+    "first_seen_s": 108.16,
+    "sign": "Bus Stop",
+    "confidence": 0.709,
+    "track_id": 161
+   },
+   {
+    "time_s": 108.44,
+    "first_seen_s": 108.28,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.432,
+    "track_id": 162
+   },
+   {
+    "time_s": 111.28,
+    "first_seen_s": 111.2,
+    "sign": "Main Road",
+    "confidence": 0.544,
+    "track_id": 167
+   },
+   {
+    "time_s": 115.84,
+    "first_seen_s": 115.72,
+    "sign": "Pedestrian Crossing",
+    "confidence": 0.463,
+    "track_id": 171
+   }
+  ]
+ }
+}

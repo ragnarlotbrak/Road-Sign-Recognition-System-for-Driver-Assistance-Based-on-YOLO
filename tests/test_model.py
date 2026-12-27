@@ -1,4 +1,4 @@
-"""Checks with the real models. The weights are in the repository, so only the OpenVINO checks can be skipped."""
+"""Checks with the real models. Both are in the repository, so nothing is skipped."""
 import subprocess
 import sys
 from pathlib import Path
@@ -9,15 +9,11 @@ import pytest
 import yaml
 
 from app.cv_pipeline import process_video
-from app.detector import INPUT_SHAPE, MODEL_CANDIDATES, YoloSignTracker, input_shape
+from app.detector import CPU_MODEL, INPUT_SHAPE, WEIGHTS, YoloSignTracker, find_device, find_model, input_shape
 from app.signs import NAMES, to_sign
 
-OPENVINO, WEIGHTS = MODEL_CANDIDATES
-needs_openvino = pytest.mark.skipif(not Path(OPENVINO).exists(), reason="run python -m app.export_model first")
-MODELS = [WEIGHTS, pytest.param(OPENVINO, marks=needs_openvino)]
 
-
-@pytest.fixture(scope="module", params=MODELS)
+@pytest.fixture(scope="module", params=[WEIGHTS, CPU_MODEL])
 def real_tracker(request):
     return YoloSignTracker(request.param)
 
@@ -64,25 +60,34 @@ def test_model_without_our_classes_is_refused(monkeypatch):
         YoloSignTracker(WEIGHTS)
 
 
-@needs_openvino
-def test_openvino_agrees_with_pytorch():
+def test_model_and_device_fit_the_computer(monkeypatch):
+    monkeypatch.delenv("RSR_MODEL", raising=False)
+    monkeypatch.setattr("torch.cuda.is_available", lambda: False)
+    assert (find_model(), find_device(find_model())) == (CPU_MODEL, "intel:cpu")
+    assert find_device(WEIGHTS) == "cpu"
+    monkeypatch.setattr("torch.cuda.is_available", lambda: True)
+    assert (find_model(), find_device(find_model())) == (WEIGHTS, "cuda:0")
+    monkeypatch.setenv("RSR_MODEL", "other.pt")
+    assert find_model() == "other.pt"
+
+
+def test_int8_model_agrees_with_pytorch():
     from ultralytics import YOLO
     from ultralytics.utils import ASSETS
-    assert input_shape(OPENVINO) == INPUT_SHAPE
+    assert input_shape(CPU_MODEL) == INPUT_SHAPE
     frame = cv2.resize(cv2.imread(str(ASSETS / "bus.jpg")), (1280, 720))
     cv2.circle(frame, (1000, 200), 40, (40, 40, 200), -1)
     cv2.rectangle(frame, (972, 192), (1028, 208), (255, 255, 255), -1)  # a drawn "no entry" sign
     a = YOLO(WEIGHTS).predict(frame, imgsz=INPUT_SHAPE, device="cpu", verbose=False)[0].boxes
-    b = YOLO(OPENVINO, task="detect").predict(frame, imgsz=INPUT_SHAPE, device="intel:cpu", verbose=False)[0].boxes
+    b = YOLO(CPU_MODEL, task="detect").predict(frame, imgsz=INPUT_SHAPE, device="intel:cpu", verbose=False)[0].boxes
     assert len(a) == len(b) > 0
     assert a.cls.tolist() == b.cls.tolist()
-    np.testing.assert_allclose(a.xyxy.numpy(), b.xyxy.numpy(), atol=2)
+    np.testing.assert_allclose(a.xyxy.numpy(), b.xyxy.numpy(), atol=3)
 
 
-@needs_openvino
 def test_pytorch_threads_do_not_compete_with_openvino():
     """Regression: Ultralytics resets the thread count on its first call, which cost about 40% of the speed."""
     import torch
-    tracker = YoloSignTracker(OPENVINO)
+    tracker = YoloSignTracker(CPU_MODEL)
     tracker.track(np.zeros((720, 1280, 3), np.uint8))
     assert torch.get_num_threads() == 1

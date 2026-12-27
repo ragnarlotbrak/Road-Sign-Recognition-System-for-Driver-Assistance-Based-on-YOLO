@@ -11,6 +11,7 @@ The download can be stopped and started again. Kaggle limits the number of reque
 RTSD has no stated licence on Kaggle: do not publish the images and do not add them to Git.
 
 Usage: python src/data/download_rtsd_test.py [output folder, default data/rtsd_test]
+       python src/data/download_rtsd_test.py --calibration     300 validation frames for poc/quantize_model.py
 """
 import collections
 import csv
@@ -88,10 +89,39 @@ def read_boxes(wanted, class_ids):
     return frames
 
 
+def save_frames(files, folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    todo = [f for f in files if not (folder / f).exists()]
+
+    def save(file):
+        data = fetch(f"rtsd-frames/rtsd-frames/{file}")
+        if data[:2] != b"\xff\xd8":
+            raise ValueError(f"{file} is not a JPEG")
+        part = folder / f"{file}.part"
+        part.write_bytes(data)
+        part.rename(folder / file)
+
+    with ThreadPoolExecutor(4) as pool:
+        for i, _ in enumerate(pool.map(save, todo), 1):
+            if i % 300 == 0:
+                print(f"{i} of {len(todo)} frames", flush=True)
+
+
+def files_of(split):
+    with open(RESULTS / "dataset_manifest.csv", encoding="utf-8-sig") as f:
+        return sorted(row["file"] for row in csv.DictReader(f) if row["split"] == split)
+
+
+def calibration(folder=Path("data/rtsd_calib"), number=300):
+    """Validation frames for poc/quantize_model.py, spread evenly over the whole split."""
+    files = files_of("val")
+    save_frames(files[::len(files) // number][:number], folder)
+    print(f"done: {len(list(folder.glob('*.jpg')))} frames in {folder}")
+
+
 def main(out):
     names = yaml.safe_load((RESULTS / "data.yaml").read_text())["names"]
-    with open(RESULTS / "dataset_manifest.csv", encoding="utf-8-sig") as f:
-        files = [row["file"] for row in csv.DictReader(f) if row["split"] == "test"]
+    files = files_of("test")
     images, labels = out / "images" / "test", out / "labels" / "test"
     images.mkdir(parents=True, exist_ok=True)
     labels.mkdir(parents=True, exist_ok=True)
@@ -113,20 +143,7 @@ def main(out):
         raise SystemExit(f"The labels differ from class_table.csv:\n{dict(counts)}\n{expected}")
     print(f"labels: {len(files)} frames, {sum(counts.values())} signs, same as in class_table.csv", flush=True)
 
-    todo = [f for f in files if not (images / f).exists()]
-
-    def save(file):
-        data = fetch(f"rtsd-frames/rtsd-frames/{file}")
-        if data[:2] != b"\xff\xd8":
-            raise ValueError(f"{file} is not a JPEG")
-        part = images / f"{file}.part"
-        part.write_bytes(data)
-        part.rename(images / file)
-
-    with ThreadPoolExecutor(4) as pool:
-        for i, _ in enumerate(pool.map(save, todo), 1):
-            if i % 300 == 0:
-                print(f"{i} of {len(todo)} frames", flush=True)
+    save_frames(files, images)
     (out / "data.yaml").write_text(yaml.safe_dump({"path": str(out.resolve()), "train": "images/test", "val": "images/test",
                                                    "test": "images/test", "names": names}, sort_keys=False, allow_unicode=True),
                                    encoding="utf-8")
@@ -134,4 +151,7 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1] if len(sys.argv) > 1 else "data/rtsd_test"))
+    if sys.argv[1:] == ["--calibration"]:
+        calibration()
+    else:
+        main(Path(sys.argv[1] if len(sys.argv) > 1 else "data/rtsd_test"))
