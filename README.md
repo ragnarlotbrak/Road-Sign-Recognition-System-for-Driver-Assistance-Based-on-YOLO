@@ -1,6 +1,6 @@
 # Road Sign Recognition System for Driver Assistance Based on YOLO
 
-A system that detects and classifies road signs in images and video from a windshield camera and alerts the driver to relevant signs. To choose the base model, the project compares the lightweight YOLO models YOLOv8n, YOLOv10n and YOLO11n under identical settings.
+A system that detects and classifies road signs in images and video from a windshield camera and alerts the driver to relevant signs. The project compares YOLO11s, YOLOv8s and YOLOv10s under identical settings. The application uses YOLO11s and a second small network that reads the number on speed limit signs, so a warning looks like `Speed Limit 60`.
 
 Bachelor's thesis, Astana IT University, 2027. Group SE-2423.
 
@@ -16,7 +16,7 @@ The target users are drivers of vehicles without factory sign recognition who us
 
 The expected outcomes are:
 
-1. A trained road sign detection model, selected after comparing YOLOv8n, YOLOv10n and YOLO11n under identical training settings.
+1. A trained road sign detection model, selected after comparing YOLO11s, YOLOv8s and YOLOv10s under identical training settings.
 2. An evaluation report with precision, recall and mAP@0.5 for clear, night, rain and fog conditions, together with inference speed (FPS and latency) measured against a real-time threshold of 30 FPS.
 3. A prototype API that processes images and video and returns detected signs and alerts.
 4. A documented repository with tests and run instructions.
@@ -33,31 +33,64 @@ Supervisor: Kamila Tanyrbergenova
 
 ## Scope
 
-In scope: detection and classification of 20 road sign classes, including speed limits, stop, give way, no entry, no overtaking, danger ahead, sharp curves and turn right (the full list is in the dataset plan). The system accepts an image, a video file or a camera stream as input, produces visual alerts, and is evaluated separately under clear, night, rain and fog conditions.
+In scope: detection and classification of 20 road sign classes, including speed limits, stop, give way, main road, pedestrian crossing, no entry and no overtaking (the full list is in [app/signs.py](app/signs.py)). The number is read on speed limit signs from 20 to 120 km/h. The system accepts an image, a video file or a camera stream as input, produces visual alerts, and is evaluated separately under clear, night, rain and fog conditions.
 
 Out of scope: vehicle control, lane detection, other driver assistance functions, and optimisation for embedded in-vehicle boards. Speed is measured on the prototype hardware.
 
 ## Current Status
 
-The project is at the analysis and planning stage.
+The trained YOLO11s detector and the speed reader work in the application: a video is sent to the API, the signs are tracked and every sign gives one warning.
 
-Completed: topic selection, a literature review of 12 sources, the research question, aim, objectives and hypotheses, dataset assembly and validation, and a YOLOv8n baseline trained in Google Colab. An initial FastAPI service is in the `app` folder.
+Results of the detectors on the RTSD test set (1,799 frames, 2,569 signs, 960 px, Tesla T4):
 
-In progress: a user survey (Google Forms, in Kazakh, Russian and English), interviews with three drivers with different levels of experience, the comparison of existing systems and technologies, requirements and acceptance criteria, architecture diagrams, and the verification plan.
+| Model | mAP@0.5 | Found and named correctly | Precision | FPS |
+|---|---|---|---|---|
+| YOLO11s | 0.949 | 91.2% | 89.8% | 49.6 |
+| YOLOv8s | 0.937 | 88.6% | 91.1% | 43.7 |
+| YOLOv10s | 0.942 | 87.7% | 90.4% | 49.6 |
 
-Next steps: building separate test subsets for clear, night, rain and fog conditions, training YOLOv10n and YOLO11n under the same settings as the baseline, connecting the selected model to the API, and adding automated tests. Baseline metrics are printed by the notebook and will be added to this README together with the results of YOLOv10n and YOLO11n.
+The 95% intervals of the models overlap, so the table does not prove that YOLO11s is better. The speed reader is correct on 96.6% of 618 test photos and on 71.2% of the signs up to 40 px. Details are in [rtsd_yolo11s/](rtsd_yolo11s/README.md).
+
+Measured in the application on the CPU (i5-11400H), same test frames:
+
+| Frame size and runtime | FPS of the detector | mAP@0.5 | Found and named correctly |
+|---|---|---|---|
+| OpenVINO 544x960, default | 13.2 | 0.943 | 91.2% |
+| PyTorch 544x960 | 7.0 | 0.943 | 91.2% |
+| OpenVINO 384x640 | 29.6 | 0.896 | 84.5% |
+
+**The target of 30 FPS (NFR-01) is not reached** with the default setting: the whole chain runs at 13.8 FPS, so a video takes about twice its length. The options are in [ADR-004](docs/adr/ADR-004.md).
+
+Known limits:
+
+- The frames of the dataset were filmed in Russia. The system has not been tested on roads of Kazakhstan.
+- Training and test frames come from different recordings, but from the same 12 days, so other roads and weather can give lower results.
+- Night, rain and fog have not been tested separately.
+
+Next steps: decide how to reach the speed target (NFR-01), label our own test videos (AT-14, AT-15), test the installation on a clean computer (AT-16).
 
 ## Dataset
 
-The training data contains 4,770 images in 20 road sign classes in YOLO format, built from two public Kaggle datasets. Images are not stored in Git. The dataset can be downloaded from [Google Drive link]. Access is restricted and is given to the team, the supervisor and the committee on request.
+**The application does not need the dataset.** It is only needed to train a model or to measure its accuracy again.
 
-Two archives are available. `road_signs_yolo.zip` is the clean dataset. `road_signs_yolo_aug.zip` is the same dataset with augmented training images. Its validation and test sets are identical to the clean version, so both versions are evaluated on the same test data.
+The detector was trained on frames of RTSD, the Russian Traffic Sign Dataset (Kaggle, `watchman/rtsd-dataset`): 8,173 training, 1,782 validation and 1,799 test frames with 20 classes. The list of frames is in [dataset_manifest.csv](rtsd_yolo11s/results/dataset_manifest.csv), the preparation is in the [notebooks](rtsd_yolo11s/notebooks/). The full dataset is 18.7 GB. The test frames alone (about 200 MB) can be downloaded without an account:
 
-The dataset is imbalanced, with a ratio of about 20 to 1 between the most and the least frequent classes, so the evaluation reports per-class metrics. Details, the class table and limitations are in [docs/data/dataset-plan.md](docs/data/dataset-plan.md).
+```bash
+   python src/data/download_rtsd_test.py
+```
+
+Kaggle gives no licence for RTSD, so its images are not stored in Git and must not be published.
+
+Two other datasets are described in this repository. Do not measure the current model on them:
+
+| Files | What it is | Why it does not fit the current model |
+|---|---|---|
+| `data/manifest.csv`, `src/data/build_rtsd.py` | Another selection of RTSD, 8,560 frames | Only 11 of its 20 class names are the same and the numbers of the classes differ. 460 of its 1,296 test frames were training frames of the model |
+| [dataset-plan.md](docs/data/dataset-plan.md), `src/data/build_dataset.py` | The first dataset, 4,770 images | Other classes, for example a separate class for each speed limit |
 
 ## Selected Technologies
 
-Training and evaluation use Python 3, Ultralytics (YOLOv8n, YOLOv10n, YOLO11n) and PyTorch in Google Colab with a T4 GPU. The application uses OpenCV for reading images and video, and FastAPI with Uvicorn for the API. Tests are written with pytest. Version control is Git and GitHub, and tasks are tracked in YouTrack. The justification of each choice is in the technology comparison.
+Training and evaluation use Python 3, Ultralytics (YOLO11s, YOLOv8s, YOLOv10s, YOLO11n-cls for the numbers) and PyTorch on a T4 GPU. The application uses ByteTrack to follow signs, OpenVINO to run the detector on the CPU, OpenCV for reading video, and FastAPI with Uvicorn for the API. Tests are written with pytest. Version control is Git and GitHub, and tasks are tracked in YouTrack. The main choices are explained in [docs/adr/](docs/adr/).
 
 `requirements.txt` lists the dependencies of the API. The notebook installs the training dependencies itself.
 
@@ -65,44 +98,33 @@ Training and evaluation use Python 3, Ultralytics (YOLOv8n, YOLOv10n, YOLO11n) a
 
 | Document | Location |
 |---|---|
-| Project proposal and scope | [docs/proposal.md](docs/proposal.md) |
-| Literature review, analysis matrix and search log | [docs/literature-review/](docs/literature-review/) |
-| Research question, aim, objectives and hypotheses | [docs/research-question.md](docs/research-question.md) |
-| Evidence of relevance (survey and interviews) | [docs/evidence/](docs/evidence/) |
-| Existing system comparison | [docs/existing-systems.md](docs/existing-systems.md) |
-| Technology comparison | [docs/technology-comparison.md](docs/technology-comparison.md) |
-| Requirements and acceptance criteria | [docs/requirements.md](docs/requirements.md) |
-| Verification and evaluation plan | [docs/verification-plan.md](docs/verification-plan.md) |
-| Dataset plan | [docs/data/dataset-plan.md](docs/data/dataset-plan.md) |
-| Diagrams (editable sources and exports) | [diagrams/](diagrams/) |
+| Requirements, acceptance tests, backlog and risks | [docs/pa2/](docs/pa2/) |
+| Decisions | [docs/adr/](docs/adr/) |
+| Speed and accuracy measurements | [docs/poc/](docs/poc/) |
+| Training, results and figures of the current model | [rtsd_yolo11s/](rtsd_yolo11s/README.md) |
+| Plan and report of the first dataset | [docs/data/](docs/data/) |
+| Use of AI tools | [docs/ai-log.md](docs/ai-log.md) |
+
+The documents of PA1 (proposal, literature review, survey, comparisons) are not in the repository yet.
 
 ## Repository Structure
 
 ```text
-app/                                    FastAPI service
-docs/                                   Proposal, literature review, comparisons, requirements, plans
-  data/                                 Dataset plan and class table
-diagrams/                               Editable diagram sources and exported images
-models/                                 Trained model weights (e.g. best.pt), not tracked by Git
+app/                                    API, detector, speed reader, warning rules
+rtsd_yolo11s/                           Trained weights, training notebooks, results
+poc/                                    Measurements and the demo video
+src/data/                               Dataset scripts
 tests/                                  Automated tests
-dataset_check_and_baseline_test.ipynb   Dataset check and YOLOv8n baseline (Google Colab)
-requirements.txt                        API dependencies
+docs/                                   Requirements, decisions, measurements
+models/                                 Models exported for the CPU, created locally, not in Git
+dataset_check_and_baseline_test.ipynb   First YOLOv8n baseline on the first dataset
+requirements.txt                        Dependencies of the API
+requirements-dev.txt                    Also the packages for tests and export
 ```
 
 The `uploads` and `results` folders are created by the API at runtime and are not tracked by Git.
 
 ## How to Run
-
-### Dataset check and baseline in Google Colab
-
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ragnarlotbrak/Road-Sign-Recognition-System-for-Driver-Assistance-Based-on-YOLO/blob/main/dataset_check_and_baseline_test.ipynb)
-
-1. Open the notebook in Google Colab using the badge above.
-2. Choose Runtime → Change runtime type → T4 GPU.
-3. Set the `DATASET_URL` variable to the dataset link (access is required, see Dataset).
-4. Choose Runtime → Run all.
-
-The notebook downloads the dataset, validates the labels, plots the class distribution, trains a YOLOv8n baseline, and prints precision, recall, mAP and inference speed.
 
 ### API on a local machine
 
@@ -113,9 +135,7 @@ The notebook downloads the dataset, validates the labels, plots the class distri
    cd Road-Sign-Recognition-System-for-Driver-Assistance-Based-on-YOLO
 ```
 
-2. Download the trained model weights (`best.pt`) from [Google Drive link] and place the file in the `models/` folder.
-
-3. Create and activate a virtual environment:
+2. Create and activate a virtual environment (Python 3.13):
 
 ```bash
    python -m venv venv
@@ -123,18 +143,33 @@ The notebook downloads the dataset, validates the labels, plots the class distri
    source venv/bin/activate       # macOS / Linux
 ```
 
-4. Install the dependencies and start the server:
+3. Install the dependencies and start the server. The trained weights are in the repository:
 
 ```bash
-   pip install -r requirements.txt
-   uvicorn app.main:app --reload
+   pip install -r requirements-dev.txt
+   python -m app.export_model      # optional, makes the detector faster on the CPU
+   uvicorn app.main:app
 ```
+
+The API uses `models/best_544x960_openvino_model` if it exists, otherwise `rtsd_yolo11s/models/best.pt`. Another model can be set with the variable `RSR_MODEL`. If that model does not have the 20 project classes, the API reports `"placeholder_model": true`.
+
+4. Send a video and ask for the result:
+
+```bash
+   python poc/make_demo_video.py demo.mp4 40
+   curl -F "file=@demo.mp4" http://127.0.0.1:8000/api/v1/videos
+   curl http://127.0.0.1:8000/api/v1/videos/<id>
+```
+
+The answer has one warning, `Speed Limit 40`. If the number cannot be read, the warning is `Speed Limit` without a number.
 
 Then open [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) to try the endpoints.
 
 ## Testing
 
-The notebook performs the dataset checks: every image has a matching label file, class ids are in range, box coordinates are normalised, and no image appears in more than one of the train, validation and test sets. Automated pytest tests will be added to the `tests` folder and run with `pytest` from the repository root.
+Automated tests of the application: `python -m pytest`. The OpenVINO tests are skipped until `python -m app.export_model` has been run.
+
+The proof of concept is in [poc/](poc/), its protocol and results are in [docs/poc/](docs/poc/). Decisions are in [docs/adr/](docs/adr/), requirements, backlog and risks in [docs/pa2/](docs/pa2/).
 
 ## Workflow
 
@@ -144,4 +179,4 @@ Each task has a YouTrack ID. Work is done in a branch named after this ID, for e
 
 YouTrack project: [rsr-diploma.youtrack.cloud]
 
-Dataset: [Google Drive link]
+Dataset: [RTSD on Kaggle](https://www.kaggle.com/datasets/watchman/rtsd-dataset)
