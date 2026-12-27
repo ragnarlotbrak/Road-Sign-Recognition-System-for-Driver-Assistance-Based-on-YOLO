@@ -1,26 +1,24 @@
-path: .
 train: images/train
-val: images/valid
+val: images/val
 test: images/test
-nc: 20
 names:
-- Danger Ahead
-- Give Way
-- Left Sharp Curve
-- No Entry
-- No Over Taking
-- No Over Taking Trucks
-- Right Sharp Curve
-- Speed Limit 100
-- Speed Limit 110
-- Speed Limit 120
-- Speed Limit 20
-- Speed Limit 30
-- Speed Limit 40
-- Speed Limit 50
-- Speed Limit 60
-- Speed Limit 70
-- Speed Limit 80
-- Speed Limit 90
-- Stop
-- Turn Right
+  0: pedestrian_crossing
+  1: main_road
+  2: give_way
+  3: speed_limit
+  4: no_stopping
+  5: no_overtaking
+  6: no_entry
+  7: children
+  8: speed_bump_warning
+  9: speed_bump
+  10: pedestrian_warning
+  11: road_works
+  12: go_straight
+  13: keep_right
+  14: keep_either_side
+  15: one_way
+  16: bus_stop
+  17: parking
+  18: gas_station
+  19: side_road_right
