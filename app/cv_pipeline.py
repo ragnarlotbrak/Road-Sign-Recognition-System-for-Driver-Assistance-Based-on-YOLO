@@ -15,7 +15,7 @@ def _draw(frame, signs):
     for s in signs:
         x1, y1, x2, y2 = s.box
         cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 0, 255), 2)
-        cv2.putText(frame, f"{s.sign} #{s.track_id}", (x1, max(y1 - 6, 12)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
+        cv2.putText(frame, f"{s.label} #{s.track_id}", (x1, max(y1 - 6, 12)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
 
 
 def process_video(input_path, tracker, output_path=None, rules=None):
@@ -42,6 +42,7 @@ def process_video(input_path, tracker, output_path=None, rules=None):
                 out.write(frame)
             frames += 1
             ok, frame = cap.read()
+        warnings += rules.finish(frames / fps)
     finally:
         cap.release()
         if out is not None:

@@ -1,0 +1,35 @@
+{
+ "A": {
+  "date": "2026-12-28 01:42",
+  "fps": 7.0,
+  "frames": 99,
+  "label": "PyTorch 544x960",
+  "mean_ms_per_run": [
+   170.8,
+   138.5,
+   119.1
+  ]
+ },
+ "B": {
+  "date": "2026-12-28 01:41",
+  "fps": 13.2,
+  "frames": 99,
+  "label": "OpenVINO 544x960",
+  "mean_ms_per_run": [
+   76.2,
+   75.1,
+   75.3
+  ]
+ },
+ "C": {
+  "date": "2026-12-28 01:40",
+  "fps": 29.6,
+  "frames": 99,
+  "label": "OpenVINO 384x640",
+  "mean_ms_per_run": [
+   34.7,
+   35.0,
+   31.8
+  ]
+ }
+}
