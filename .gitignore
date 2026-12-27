@@ -19,5 +19,6 @@ models/
 # written by the Intel GPU compiler when OpenVINO lists devices
 kernel.errors.txt
 
-# RTSD test frames, see src/data/download_rtsd_test.py
+# RTSD frames, see src/data/download_rtsd_test.py
 data/rtsd_test/
+data/rtsd_calib/

@@ -16,7 +16,8 @@ from app.speed_reader import SpeedReader
 
 # The detector was trained and tested with 960 px, which is 544x960 for 16:9 video (docs/adr/ADR-004.md).
 INPUT_SHAPE = [544, 960]
-MODEL_CANDIDATES = ("models/best_544x960_openvino_model", "rtsd_yolo11s/models/best.pt")
+WEIGHTS = "rtsd_yolo11s/models/best.pt"
+CPU_MODEL = "rtsd_yolo11s/models/best_544x960_int8_openvino_model"  # made by poc/quantize_model.py
 SPEED_MODEL = "rtsd_yolo11s/models/speed_cls.pt"
 
 # ByteTrack settings of Ultralytics (bytetrack.yaml), except fuse_score. See SignLinker.
@@ -25,11 +26,15 @@ TRACKER = SimpleNamespace(track_high_thresh=0.25, track_low_thresh=0.1, new_trac
 
 
 def find_model():
-    """RSR_MODEL if set, otherwise the OpenVINO export if it was made, otherwise the weights from the repository."""
-    configured = os.environ.get("RSR_MODEL")
-    if configured:
-        return configured
-    return next((m for m in MODEL_CANDIDATES if Path(m).exists()), MODEL_CANDIDATES[-1])
+    """RSR_MODEL if set, otherwise the fastest model for this computer (docs/adr/ADR-005.md)."""
+    return os.environ.get("RSR_MODEL") or (WEIGHTS if torch.cuda.is_available() else CPU_MODEL)
+
+
+def find_device(model_path):
+    """OpenVINO models run on the CPU. PyTorch weights run on an NVIDIA card if PyTorch was installed with CUDA."""
+    if "openvino" in model_path:
+        return "intel:cpu"
+    return "cuda:0" if torch.cuda.is_available() else "cpu"
 
 
 def input_shape(model_path):
@@ -63,7 +68,8 @@ class YoloSignTracker:
     def __init__(self, model_path=None, speed_model=SPEED_MODEL):
         self.model_path = model_path or find_model()
         self.input_shape = input_shape(self.model_path)
-        self._device = "intel:cpu" if "openvino" in self.model_path else "cpu"
+        self.device = find_device(self.model_path)
+        self._speed_device = "cpu" if self.device == "intel:cpu" else self.device
         self._speed_model = YOLO(speed_model, task="classify")
         self._reader = SpeedReader(self._classify, [int(v) for v in self._speed_model.names.values()])
         self._model = YOLO(self.model_path, task="detect")
@@ -89,13 +95,13 @@ class YoloSignTracker:
         self._reader.reset()
 
     def _classify(self, crops):
-        return [r.probs.data.cpu().numpy() for r in self._speed_model.predict(crops, device="cpu", verbose=False)]
+        return [r.probs.data.cpu().numpy() for r in self._speed_model.predict(crops, device=self._speed_device, verbose=False)]
 
     def _detect(self, frame):
         # The threshold is low on purpose: ByteTrack uses weak boxes to keep a sign that it already follows.
         # TrackVotingRules decides which tracks are certain enough for a warning.
         return self._model.predict(frame, imgsz=self.input_shape, conf=0.1, iou=0.6, agnostic_nms=True, classes=self._classes,
-                                   device=self._device, verbose=False)[0].boxes.data.cpu().numpy()
+                                   device=self.device, verbose=False)[0].boxes.data.cpu().numpy()
 
     def track(self, frame):
         rows = self._detect(frame)
