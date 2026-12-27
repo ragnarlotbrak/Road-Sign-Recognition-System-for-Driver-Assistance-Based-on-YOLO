@@ -1,0 +1,25 @@
+path: /tmp/work/roadsigns
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: speed_limit
+  1: stop
+  2: give_way
+  3: main_road
+  4: pedestrian_crossing
+  5: no_entry
+  6: children
+  7: no_overtaking
+  8: crosswalk_ahead
+  9: speed_bump_ahead
+  10: roadworks
+  11: side_road
+  12: dangerous_curve
+  13: no_stopping
+  14: no_parking
+  15: end_of_limit
+  16: obstacle_bypass
+  17: go_straight
+  18: bus_stop
+  19: parking
