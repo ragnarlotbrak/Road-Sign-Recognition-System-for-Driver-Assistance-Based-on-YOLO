@@ -56,7 +56,8 @@ def process_video(input_path, tracker, output_path=None, rules=None, on_progress
             warnings += rules.update(frames / fps, signs)
             if out is not None:
                 _draw(frame, signs)
-                out.write(frame if scale == 1 else cv2.resize(frame, size, interpolation=cv2.INTER_AREA))
+                # INTER_AREA took 9 ms for a full HD frame, a fifth of the whole time. INTER_LINEAR takes about 1 ms.
+                out.write(frame if scale == 1 else cv2.resize(frame, size, interpolation=cv2.INTER_LINEAR))
             frames += 1
             if on_progress and total > 0:
                 on_progress(min(frames / total, 1.0))
