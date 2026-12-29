@@ -185,10 +185,14 @@ The proof of concept is in [poc/](poc/), its protocol and results are in [docs/p
 
 ## Workflow
 
-Each task has a YouTrack ID. Work is done in a branch named after this ID, for example `DIP-8-dataset-validation-notebook`, and commit messages start with the ID. Changes are merged into `main` through a pull request reviewed by another team member. Each pre-defense submission is marked with a Git tag (`pre-defense-1`, `pre-defense-2`, `final-pre-defense`). Secrets such as Kaggle keys are never committed.
+Each task has a YouTrack ID, for example `RSR-43`. Work is done in a branch named after this ID, for example `RSR-43-faster-resize`, and commit messages start with the ID, for example `RSR-43 Resize full HD frames with INTER_LINEAR before saving`. YouTrack is connected to this repository, so such commits appear in the task. Changes are merged into `main` through a pull request reviewed by another team member, and the branch is deleted after the merge. Secrets such as Kaggle keys are never committed.
+
+This rule is followed from task RSR-43 (30 December 2026). Most earlier branches and commits have no task ID. The backlog of [docs/pa2/backlog.csv](docs/pa2/backlog.csv) was moved to YouTrack on the same day.
+
+Submissions are marked with Git tags. The first one is `Prob_period1`. The pre-defense submissions will get the tags `pre-defense-1`, `pre-defense-2` and `final-pre-defense`.
 
 ## Links
 
-YouTrack project: [rsr-diploma.youtrack.cloud]
+YouTrack project (RSR): [rsr-diploma.youtrack.cloud](https://rsr-diploma.youtrack.cloud)
 
 Dataset: [RTSD on Kaggle](https://www.kaggle.com/datasets/watchman/rtsd-dataset)
