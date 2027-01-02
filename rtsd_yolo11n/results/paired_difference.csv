@@ -1,0 +1,4 @@
+compared,"difference, points",95% from,95% to
+"YOLO11n, 960 px minus YOLO11s, 960 px",-3.11,-4.63,-1.61
+"YOLO11s, 640 px (trained at 960) minus YOLO11s, 960 px",-7.63,-9.23,-6.08
+"YOLO11n, 640 px minus YOLO11s, 960 px",-10.28,-12.05,-8.34

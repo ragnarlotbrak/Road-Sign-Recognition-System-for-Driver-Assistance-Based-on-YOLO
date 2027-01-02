@@ -1,0 +1,47 @@
+% Section for the thesis. Needs \usepackage{booktabs}
+
+\subsection{Lightweight model for the phone}
+
+A phone has less computing power than a laptop and heats up under load, so a lighter detector, YOLO11n, was trained and compared with YOLO11s. Both models used the same training, validation and test frames, the same settings and the same random seed. YOLO11n was also trained at 640~px as an even lighter option.
+
+\begin{table}[htbp]
+\centering
+\caption{YOLO11n and YOLO11s on the test set (1,799 frames, 2,569 signs)}
+\label{tab:nano}
+\begin{tabular}{lrrrr}
+\toprule
+Measure & 11s, 960 & 11n, 960 & 11s, 640 & 11n, 640 \\
+\midrule
+mAP@0.5 & 0.949 & 0.935 & 0.909 & 0.869 \\
+mAP@0.5:0.95 & 0.697 & 0.672 & 0.646 & 0.612 \\
+Recognition accuracy, \% & 91.2 & 88.1 & 83.5 & 80.9 \\
+Precision, \% & 89.8 & 88.7 & 90.2 & 85.4 \\
+CPU time per frame, ms & 224 & 97 & 123 & 58 \\
+Parameters, million & 9.4 & 2.6 & 9.4 & 2.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At 960~px YOLO11n was 2.3 times faster than YOLO11s on the CPU and recognised 3.1 percentage points fewer signs (Table~\ref{tab:nano}). The 95\% interval of this loss is 1.6 to 4.6 points. It was calculated on the same signs by resampling whole drive segments, and it does not contain zero, so the loss is statistically reliable. YOLO11s at 640~px was not trained again; the weights obtained at 960~px were used.
+
+\begin{table}[htbp]
+\centering
+\caption{Recognition accuracy by sign size, \%}
+\label{tab:nanosize}
+\begin{tabular}{lrrr}
+\toprule
+Sign size & Signs & YOLO11s, 960 & YOLO11n, 960 \\
+\midrule
+Under 20 px & 372 & 73.7 & 60.5 \\
+20--32 px & 992 & 91.2 & 88.8 \\
+32--64 px & 956 & 96.9 & 96.2 \\
+Over 64 px & 249 & 95.2 & 94.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:nanosize} shows that the lighter model loses mainly distant signs. Under 20~px its accuracy is 13 points lower, while from 32~px the two models are almost equal. Among the classes, pedestrian crossing lost the most: 71.2\% instead of 83.2\%.
+
+Reducing the frame was less useful than reducing the model: YOLO11n at 960~px was both faster and more accurate than YOLO11s at 640~px. YOLO11n at 960~px was therefore selected for the phone.
+
+The CPU time was measured with PyTorch on a server with four cores. It shows the ratio between the models; the speed and the heating of a real phone have to be measured separately.
