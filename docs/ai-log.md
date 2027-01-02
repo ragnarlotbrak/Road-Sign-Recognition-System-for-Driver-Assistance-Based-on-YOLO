@@ -60,3 +60,18 @@
 - checked the page in a browser with a dashcam video of 2 minutes, with wrong files and at the width of a phone.
 
 **What the team has to check:** repeat AT-10 in Chrome, and be able to explain the JavaScript of the page.
+
+## 1-2 January 2027, YOLO11n and models for the phone (RSR-33, RSR-36)
+**Tool:** Claude, model Claude Opus 5.6.
+
+**Prompts (original, Russian):** the messages of A. Kassenov about YOLO11n, 15 FPS and YouTrack with the text "Такое задание ко мне"; a screenshot of the YouTrack tasks; the archive with the results of the training.
+
+**What the tool did**
+- wrote rtsd_yolo11n/notebooks/YOLO11n_Kaggle.ipynb and tested it on artificial data;
+- added a second training run at 640 px and the comparison by sign size, which were not in the task;
+- exported YOLO11s and the speed reader to TFLite and compared them with PyTorch on sample frames;
+- wrote rtsd_yolo11n/README.md, rtsd_yolo11n/report/yolo11n_section.tex, mobile_models/README.md and mobile_models/export_models.py.
+
+**What the team did:** S. Atalykov ran the training on Kaggle (GPU T4 x2).
+
+**What the team has to check:** the numbers in both README files against rtsd_yolo11n/results, and the recommendation to use YOLO11n at 960 px on a real phone.
